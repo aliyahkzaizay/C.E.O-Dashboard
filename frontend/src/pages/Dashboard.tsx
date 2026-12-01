@@ -112,7 +112,7 @@ export default function Dashboard({ userId, email, fullName, accountCreatedAt, o
       ) : !isLoading && !clubsError && selectedClub ? (
         <>
           {message && <p role="status">{message}</p>}
-          <Home key={selectedClub.organization_id} club={selectedClub} onMembers={() => show("members")} onEvents={() => show("events")} onEditEvent={event => { show("events"); setEventToEdit(event); }} />
+          <Home key={selectedClub.organization_id} club={selectedClub} onMembers={() => show("members")} onFinance={() => show("finance")} onEvents={() => show("events")} onEditEvent={event => { show("events"); setEventToEdit(event); }} />
         </>
       ) : (
         <section className="dashboard-welcome">

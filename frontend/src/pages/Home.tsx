@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import type { Club } from "../hooks/useClubs";
 import { listMembers } from "../lib/members";
 import { listEvents, type CeoEvent } from "../lib/events";
+import { loadFinanceLedger, money, summarizeFinance } from "../lib/finance";
 import "./Home.css";
 
-type Props = { club: Club; onMembers: () => void; onEvents: () => void; onEditEvent: (event: CeoEvent) => void };
+type Props = { club: Club; onMembers: () => void; onFinance: () => void; onEvents: () => void; onEditEvent: (event: CeoEvent) => void };
 
 function MetricIcon({ kind }: { kind: "members" | "calendar" | "active" | "inactive" }) {
   return <span className={`home-dot ${kind}`} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -49,8 +50,64 @@ function HomeEvents({ clubId, upcoming, onEvents, onEditEvent }: { clubId: strin
   </section>;
 }
 
-/** Show current roster totals and reserve unfinished reporting areas without sample data. */
-export default function Home({ club, onMembers, onEvents, onEditEvent }: Props) {
+function HomeFinance({ clubId, onFinance }: { clubId: string; onFinance: () => void }) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{
+    key: string;
+    summary?: ReturnType<typeof summarizeFinance>;
+    error?: string;
+  } | null>(null);
+  const key = `${clubId}:${attempt}`;
+  const current = result?.key === key ? result : null;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadFinanceLedger(clubId, controller.signal).then(({ settings, transactions }) => {
+      if (!controller.signal.aborted) setResult({ key, summary: summarizeFinance(settings, transactions) });
+    }).catch(error => {
+      if (!controller.signal.aborted) {
+        setResult({ key, error: error instanceof Error ? error.message : "Unable to load finances." });
+      }
+    });
+    return () => controller.abort();
+  }, [clubId, key]);
+
+  const summary = current?.summary;
+  return (
+    <section className="home-card home-finance">
+      <div className="home-panel-heading">
+        <h2>Finance Summary</h2>
+        <button className="home-events-link" type="button" onClick={onFinance}>
+          View Finance <span aria-hidden="true">↗</span>
+        </button>
+      </div>
+      {!current && <p role="status">Loading finances…</p>}
+      {current?.error && (
+        <div className="home-empty">
+          <p role="alert">{current.error}</p>
+          <button className="home-events-link" type="button" onClick={() => setAttempt(n => n + 1)}>
+            Retry finances
+          </button>
+        </div>
+      )}
+      {summary && (
+        <>
+          <div className="home-balance">
+            <span>Current Balance</span>
+            <strong>{summary.balance === null ? "—" : money(summary.balance)}</strong>
+          </div>
+          <div className="home-money">
+            <div><span>Income</span><strong>{money(summary.income)}</strong></div>
+            <div><span>Expenses</span><strong>{money(summary.expenses)}</strong></div>
+          </div>
+          {summary.balance === null && <p>Set an opening balance on the Finance page.</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
+export default function Home({ club, onMembers, onFinance, onEvents, onEditEvent }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ attempt: number; total?: number; error?: string } | null>(null);
   const current = result?.attempt === attempt ? result : null;
@@ -77,7 +134,7 @@ export default function Home({ club, onMembers, onEvents, onEditEvent }: Props) 
 
     <div className="home-panels">
       <section className="home-card home-report"><div className="home-panel-heading"><h2>Your Attendance Report</h2><label className="home-period">Period<select disabled defaultValue="6"><option value="6">Last 6 months</option></select></label></div><div className="home-chart-placeholder"><svg className="home-chart-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 3v17h17M8 15l4-5 4 3 5-7" /><path d="M17 6h4v4" /></svg><h3>Attendance trends are on the way</h3><p>Reports will appear here when attendance analytics are connected.</p></div></section>
-      <section className="home-card home-finance"><h2>Finance Summary</h2><p className="home-unavailable">Not available yet</p><div className="home-balance"><span>Current Balance</span><strong>—</strong></div><div className="home-money"><div><span>Income</span><strong>—</strong></div><div><span>Expenses</span><strong>—</strong></div></div><p>Balances will appear when finance records are connected.</p></section>
+      <HomeFinance clubId={club.organization_id} onFinance={onFinance} />
       <HomeEvents clubId={club.organization_id} upcoming={false} onEvents={onEvents} onEditEvent={onEditEvent} />
       <HomeEvents clubId={club.organization_id} upcoming onEvents={onEvents} onEditEvent={onEditEvent} />
     </div>

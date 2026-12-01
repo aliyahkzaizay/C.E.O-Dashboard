@@ -5,7 +5,7 @@ import ReportActions from "../components/ReportActions";
 import FinanceTrend from "../components/FinanceTrend";
 import FinanceForm from "../components/FinanceForm";
 import FinanceSetupForm, { type FinanceSettings } from "../components/FinanceSetupForm";
-import { financeCategories, loadFinance, saveFinanceSettings, createTransaction, uploadReport, downloadReport, deleteReport as removeReport, money, relationLabel, type PurchaseReport, type FinanceTransaction } from "../lib/finance";
+import { financeCategories, loadFinance, summarizeFinance, saveFinanceSettings, createTransaction, uploadReport, downloadReport, deleteReport as removeReport, money, relationLabel, type PurchaseReport, type FinanceTransaction } from "../lib/finance";
 import "./Finance.css";
 /** Load persisted club finances; only confirmed responses update the visible records. */
 export default function Finance({ club }: { club: Club }) {
@@ -70,12 +70,9 @@ export default function Finance({ club }: { club: Club }) {
  function refresh() { setForm(null); setSetupOpen(false); setReport(null); setActionError(""); setNotice(""); setAttempt(n=>n+1); }
  const withEvent = <T extends {eventId:string}>(row:T) => ({...row,eventName:clubEvents.find(event=>event.event_id===row.eventId)?.event_name});
  const activeTransactions = transactions.filter(row=>!row.voidedAt).map(withEvent);
- const tracked = settings ? activeTransactions.filter(row=>row.date>=settings.startDate) : activeTransactions;
  const budget = settings?.budget;
  const budgetSpent = budget ? activeTransactions.filter(row=>row.kind === "expense" && row.date>=budget.startDate && row.date<=budget.endDate).reduce((sum,row)=>sum+row.cents,0) : 0;
- const income = tracked.filter(row=>row.kind === "income").reduce((sum,row)=>sum+row.cents,0);
- const expenses = tracked.filter(row=>row.kind === "expense").reduce((sum,row)=>sum+row.cents,0);
- const clubNet = tracked.reduce((sum,row)=>sum+(row.kind === "income" ? row.cents : -row.cents),0);
+ const { income, expenses, balance } = summarizeFinance(settings, transactions);
  const displayedReports = reports.map(withEvent);
  const filtered = transactions.map(withEvent).filter(row=>(category === "legacy" ? !financeCategories.some(value=>value===row.category) : !category || row.category===category) && (!fromDate || row.date>=fromDate) && (!toDate || row.date<=toDate) && (!kind || row.kind===kind) && row.description.toLowerCase().includes(query.toLowerCase())).toSorted((a,b)=>b.date.localeCompare(a.date));
  const invalidDateRange = !!fromDate && !!toDate && fromDate>toDate;
@@ -115,7 +112,7 @@ export default function Finance({ club }: { club: Club }) {
 
  {!canEdit && <p>You can view finances and upload reports. Finance editing requires permission.</p>}
  {setupOpen && canEdit && <FinanceSetupForm settings={settings} onCancel={()=>setSetupOpen(false)} onSave={async next=>{const saved=await saveFinanceSettings(club.organization_id,next);setSettings(saved);setSetupOpen(false);setNotice("Finance settings saved.");}} />}
- <div className="finance-metrics"><section className="finance-panel"><h2>Club balance</h2><strong>{settings ? money(settings.openingCents+clubNet) : "—"}</strong><p>{settings ? `Opening balance ${money(settings.openingCents)} · tracking from ${settings.startDate}` : canEdit ? "Set an opening balance to get started." : "Waiting for the owner to set up finances."}</p></section>{[["Total income",income],["Total expenses",expenses]].map(([label,value])=><section className="finance-panel" key={label}><h2>{label}</h2><strong>{money(Number(value))}</strong><p>{settings ? `Since ${settings.startDate}` : "All recorded transactions"}</p></section>)}</div>
+ <div className="finance-metrics"><section className="finance-panel"><h2>Club balance</h2><strong>{balance === null ? "—" : money(balance)}</strong><p>{settings ? `Opening balance ${money(settings.openingCents)} · tracking from ${settings.startDate}` : canEdit ? "Set an opening balance to get started." : "Waiting for the owner to set up finances."}</p></section>{[["Total income",income],["Total expenses",expenses]].map(([label,value])=><section className="finance-panel" key={label}><h2>{label}</h2><strong>{money(Number(value))}</strong><p>{settings ? `Since ${settings.startDate}` : "All recorded transactions"}</p></section>)}</div>
  {budget && <section className="finance-panel"><div className="finance-heading"><div><h2>Club spending budget</h2><p>{budget.startDate} – {budget.endDate}</p></div><strong>{money(budgetSpent)} / {money(budget.cents)}</strong></div><progress className="finance-budget-progress" aria-label="Budget used" max={budget.cents} value={Math.min(budgetSpent,budget.cents)} /><p>{budgetSpent>budget.cents ? `${money(budgetSpent-budget.cents)} over budget` : `${money(budget.cents-budgetSpent)} remaining`}</p></section>}
  {notice && <p role="status" className="finance-notice">{notice}</p>}
  {actionError && <p role="alert">{actionError}</p>}
