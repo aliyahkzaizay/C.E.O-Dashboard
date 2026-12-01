@@ -50,14 +50,31 @@ async function allRecords<T>(org: string, path: string, signal: AbortSignal): Pr
  }
  throw new DOMException("Aborted", "AbortError");
 }
-/** Retrieve settings and complete record lists for one authorized club. */
-export async function loadFinance(org: string, signal: AbortSignal) {
- const [settings, transactions, reports] = await Promise.all([
+export async function loadFinanceLedger(org: string, signal: AbortSignal) {
+ const [settings, transactions] = await Promise.all([
   request<SettingsRecord | null>(org, "/settings", { signal }),
   allRecords<TransactionRecord>(org, "/transactions", signal),
+ ]);
+ return { settings: settings ? settingsFromRecord(settings) : null, transactions: transactions.map(transactionFromRecord) };
+}
+
+export async function loadFinance(org: string, signal: AbortSignal) {
+ const [ledger, reports] = await Promise.all([
+  loadFinanceLedger(org, signal),
   allRecords<ReportRecord>(org, "/reports", signal),
  ]);
- return { settings: settings ? settingsFromRecord(settings) : null, transactions: transactions.map(transactionFromRecord), reports: reports.map(reportFromRecord) };
+ return { ...ledger, reports: reports.map(reportFromRecord) };
+}
+
+export function summarizeFinance(settings: FinanceSettings | null, transactions: FinanceTransaction[]) {
+ let income = 0;
+ let expenses = 0;
+ for (const row of transactions) {
+  if (row.voidedAt || (settings && row.date < settings.startDate)) continue;
+  if (row.kind === "income") income += row.cents;
+  else expenses += row.cents;
+ }
+ return { income, expenses, balance: settings ? settings.openingCents + income - expenses : null };
 }
 /** Persist the opening balance and optional budget. */
 export async function saveFinanceSettings(org: string, settings: FinanceSettings) {
