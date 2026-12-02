@@ -81,7 +81,7 @@ async def list_events(client, org_id: UUID, include_archived: bool, limit: int, 
 
 async def create_event(client, org_id: UUID, body: EventCreate) -> EventResponse:
     """Insert allowed creation fields; database defaults assign identity and timestamps."""
-    data = body.model_dump(mode="json")
+    data = body.model_dump(mode="json", exclude_unset=True)
     data.update(organization_id=str(org_id), check_in_token=secrets.token_urlsafe(32))
     response = await _request(client, "POST", json=data, headers={"Prefer": "return=representation"})
     rows = _records(response)

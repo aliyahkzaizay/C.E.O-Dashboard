@@ -102,7 +102,7 @@ export default function ClubInvitations({ organizationId, organizationName }: Cl
 
   return (
     <section className="dashboard-welcome invitations-panel">
-      <h2>Officers &amp; invitations</h2>
+      <h2>Officer invitations</h2>
       <p>{organizationName}</p>
       <p>Invite an officer by email. They receive admin access with finance editing off.</p>
       <form className="create-club-form" onSubmit={create} aria-busy={busy}>
@@ -132,13 +132,12 @@ export default function ClubInvitations({ organizationId, organizationName }: Cl
         <ul className="invitation-list">
           {invitations.map(invitation => (
             <li key={invitation.invitation_id}>
-              <div><strong>{invitation.invited_email}</strong><p className="invitation-status-line"><span className={`invitation-status invitation-status-${status(invitation).toLowerCase()}`}>{status(invitation)}</span><span>{invitation.accepted_at ? `Accepted ${new Date(invitation.accepted_at).toLocaleDateString()}` : `Expires ${new Date(invitation.expires_at).toLocaleDateString()}`}</span></p></div>
+              <div><strong>{invitation.invited_email}</strong><p className="invitation-status-line"><span className={`invitation-status invitation-status-${status(invitation).toLowerCase()}`}>{status(invitation)}</span>{!invitation.accepted_at && <span>Expires {new Date(invitation.expires_at).toLocaleDateString()}</span>}</p></div>
               {status(invitation) === "Pending" && <button type="button" disabled={busy} onClick={() => cancel(invitation.invitation_id)} aria-label={`Cancel invitation for ${invitation.invited_email}`}>Cancel invitation</button>}
             </li>
           ))}
         </ul>
       )}
-      <p className="invitation-footnote">Showing non-cancelled invitations from the latest 100. Cancelling a link does not remove an officer who already joined.</p>
     </section>
   );
 }

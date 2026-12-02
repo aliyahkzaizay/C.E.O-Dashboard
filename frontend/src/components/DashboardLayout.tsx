@@ -7,11 +7,10 @@ import "./DashboardLayout.css";
 type DashboardLayoutProps = {
   clubSelector: ClubSelectorProps;
   title: string;
-  email: string;
+  overview?: ReactNode;
   onSignOut: () => Promise<void>;
   isSigningOut: boolean;
   children: ReactNode;
-  headerActions?: ReactNode;
 };
 
 /**
@@ -20,7 +19,7 @@ type DashboardLayoutProps = {
  * @returns The shared layout surrounding the current page's content.
  */
 export default function DashboardLayout({
-  title, email, onSignOut, isSigningOut, children, clubSelector, headerActions,
+  title, overview, onSignOut, isSigningOut, children, clubSelector,
 }: DashboardLayoutProps) {
     const [now, setNow] = useState(() => new Date());
 
@@ -41,27 +40,16 @@ export default function DashboardLayout({
   
   return (
     <main className="dashboard-page">
-      <Sidebar {...clubSelector} />
+      <Sidebar {...clubSelector} onSignOut={onSignOut} isSigningOut={isSigningOut} />
       <div className="dashboard-content">
-<header>
+<header className={overview ? "dashboard-home-header" : undefined}>
             <div className="dashboard-heading">
               <h1>{title}</h1>
               <time className="dashboard-clock" dateTime={now.toISOString()}>
                 {dateLabel}
               </time>
             </div>
-  
-            <div className="dashboard-header-tools">
-              {headerActions && <div className="dashboard-header-actions" aria-label="Quick actions">{headerActions}</div>}
-              <div className="dashboard-account-controls"><p>{email}</p>
-              <button
-                type="button"
-                onClick={onSignOut}
-                disabled={isSigningOut}
-              >
-                {isSigningOut ? "Signing out…" : "Sign out"}
-              </button></div>
-            </div>
+            {overview}
           </header>
         <div className="dashboard-view" key={clubSelector.activeView}>
           {children}

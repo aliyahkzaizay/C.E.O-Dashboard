@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import CreateClubForm from "../components/CreateClubForm";
 import JoinClubForm from "../components/JoinClubForm";
 import AccountSettings from "../components/AccountSettings";
+import ClubOfficers from "../components/ClubOfficers";
 import ClubInvitations from "../components/ClubInvitations";
 import { useClubs } from "../hooks/useClubs";
 import { useDashboardNavigation, type DashboardView as DashboardNavView } from "../hooks/useDashboardNavigation";
@@ -63,8 +64,15 @@ export default function Dashboard({ userId, email, fullName, accountCreatedAt, o
         onCreateClub: () => show("create"), onJoinClub: () => show("join"),
         onHome: () => show("home"), onMembers: () => show("members"), onEvents: () => show("events"), onFinance: () => show("finance"), onSettings: () => show("settings"), activeView,
       }}
-      headerActions={activeView === "home" && !isLoading && !clubsError && selectedClub ? <><button className="dashboard-add-member" type="button" onClick={() => { show("members"); setMemberFormOpen(true); }}>+ Add member</button>{selectedClub.access_role === "owner" && <button type="button" onClick={() => { show("settings"); setSettingsTab("team"); setFocusInvitations(true); }}>Invite officer</button>}</> : undefined}
-      email={email} onSignOut={onSignOut} isSigningOut={isSigningOut}
+      overview={activeView === "home" && !isLoading && !clubsError && selectedClub ? (
+        <div className="dashboard-club-actions" role="group" aria-label="Quick actions">
+          {selectedClub.access_role === "owner" && (
+            <button type="button" onClick={() => { show("settings"); setSettingsTab("team"); setFocusInvitations(true); }}>Invite Officer</button>
+          )}
+          <button className="dashboard-add-member" type="button" onClick={() => { show("members"); setMemberFormOpen(true); }}>+ Add Member</button>
+        </div>
+      ) : undefined}
+      onSignOut={onSignOut} isSigningOut={isSigningOut}
     >
       {error && <p role="alert">{error}</p>}
       {activeView === "finance" ? (
@@ -102,17 +110,25 @@ export default function Dashboard({ userId, email, fullName, accountCreatedAt, o
           <div role="tabpanel" id="settings-panel-team" aria-labelledby="settings-tab-team" hidden={settingsTab !== "team"}>
             {settingsTab === "team" && (isLoading ? <p role="status">Loading your clubs…</p> : clubsError ? <section className="dashboard-welcome"><p role="alert">{clubsError}</p><button className="club-retry" onClick={retry}>Retry</button></section> : !selectedClub ? (
               <section className="dashboard-welcome"><h2>Your team</h2><p>Create a club or accept an invitation to see its team settings.</p></section>
-            ) : selectedClub.access_role === "owner" ? (
-              <div ref={node => { if (node && focusInvitations) node.querySelector<HTMLInputElement>("input[type=email]")?.focus({ preventScroll: true }); }}><ClubInvitations key={selectedClub.organization_id} organizationId={selectedClub.organization_id} organizationName={selectedClub.organization_name} /></div>
             ) : (
-              <section className="dashboard-welcome"><h2>{selectedClub.organization_name}</h2><p>Your club owner manages officer invitations.</p></section>
+              <>
+                <ClubOfficers key={selectedClub.organization_id} organizationId={selectedClub.organization_id} canEdit={selectedClub.access_role === "owner"} />
+                {selectedClub.access_role === "owner" && (
+                  <div ref={node => {
+                    if (node && focusInvitations) node.querySelector<HTMLInputElement>("input[type=email]")?.focus();
+                  }}>
+                    <ClubInvitations key={selectedClub.organization_id} organizationId={selectedClub.organization_id} organizationName={selectedClub.organization_name} />
+                  </div>
+                )}
+              </>
             ))}
           </div>
         </div>
       ) : !isLoading && !clubsError && selectedClub ? (
         <>
           {message && <p role="status">{message}</p>}
-          <Home key={selectedClub.organization_id} club={selectedClub} onMembers={() => show("members")} onFinance={() => show("finance")} onEvents={() => show("events")} onEditEvent={event => { show("events"); setEventToEdit(event); }} />
+          <Home key={selectedClub.organization_id} club={selectedClub}
+            onMembers={() => show("members")} onFinance={() => show("finance")} onEvents={() => show("events")} onEditEvent={event => { show("events"); setEventToEdit(event); }} />
         </>
       ) : (
         <section className="dashboard-welcome">

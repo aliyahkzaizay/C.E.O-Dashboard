@@ -7,7 +7,7 @@
 .member-metric strong { display: block; font-size: 28px; line-height: 1.3; }
 .members-page p, .members-page small { color: var(--ceo-muted); line-height: 1.6; }
 .member-metric p { font-size: 12px; }
-.metric-dot { width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; background: var(--ceo-accent-soft); }
+.metric-dot { width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; background: var(--ceo-raised); }
 .metric-dot.muted { background: var(--ceo-border); }
 .members-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(230px, 1fr); gap: 24px; align-items: start; }
 .member-section-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }

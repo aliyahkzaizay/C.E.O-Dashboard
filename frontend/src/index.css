@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "Instrument Sans", Arial, Helvetica, sans-serif;
   color: #111;
   background: white;
   color-scheme: light;
@@ -52,10 +52,12 @@ html body [aria-disabled="true"] {
 
 /* Shared dashboard theme tokens. Account preferences are applied by useAppearance. */
 :root {
-  --ceo-background: #f7f9fc; --ceo-surface: #fff; --ceo-raised: #f1f5f9;
-  --ceo-text: #17243b; --ceo-muted: #59677c; --ceo-border: #dbe2ec;
-  --ceo-accent: #2563eb; --ceo-on-accent: #fff;
-  --ceo-accent-text: color-mix(in srgb, var(--ceo-accent) 60%, #000);
+  --ceo-background: #f5f5f5; --ceo-surface: #fff; --ceo-raised: #eeeeee;
+  --ceo-text: #242424; --ceo-muted: #5c5c5c; --ceo-border: #dedede;
+  --ceo-preset-light: #27644b;
+  --ceo-preset-dark: #8fc8aa;
+  --ceo-accent: var(--ceo-preset-light); --ceo-on-accent: #fff;
+  --ceo-accent-text: var(--ceo-accent);
   --ceo-accent-soft: color-mix(in srgb, var(--ceo-accent) 10%, var(--ceo-surface));
   --ceo-focus: var(--ceo-accent-text);
   --ceo-success: #166534; --ceo-success-bg: #f0fdf4;
@@ -65,13 +67,22 @@ html body [aria-disabled="true"] {
 }
 :root[data-theme=dark] {
   color-scheme: dark;
-  --ceo-background: #101216; --ceo-surface: #191c22; --ceo-raised: #22262e;
-  --ceo-text: #eef1f6; --ceo-muted: #a5aebb; --ceo-border: #39414d;
-  --ceo-accent-text: color-mix(in srgb, var(--ceo-accent) 45%, #fff);
+  --ceo-background: #181818; --ceo-surface: #222222; --ceo-raised: #2c2c2c;
+  --ceo-sidebar: #101010;
+  --ceo-text: #f4f4f4; --ceo-muted: #b0b0b0; --ceo-border: #383838;
+  --ceo-accent: var(--ceo-preset-dark); --ceo-on-accent: #181818;
   --ceo-success: #86dfac; --ceo-success-bg: #183528;
   --ceo-danger: #ffaaaa; --ceo-danger-bg: #422429;
   --ceo-warning: #f4d18a; --ceo-warning-bg: #3a3020;
   --ceo-purple: #c6b3ff; --ceo-purple-bg: #302640;
 }
+/* Both the document and each preset preview use the same color pairs. */
+[data-accent="evergreen"] { --ceo-preset-light: #27644b; --ceo-preset-dark: #8fc8aa; }
+[data-accent="deep-teal"] { --ceo-preset-light: #176b68; --ceo-preset-dark: #78c9c1; }
+[data-accent="terracotta"] { --ceo-preset-light: #a64b35; --ceo-preset-dark: #eba08a; }
+[data-accent="oxblood"] { --ceo-preset-light: #8a3042; --ceo-preset-dark: #df91a1; }
+[data-accent="ochre"] { --ceo-preset-light: #8a5d15; --ceo-preset-dark: #dbb56a; }
+[data-accent="mulberry"] { --ceo-preset-light: #87415f; --ceo-preset-dark: #d89cb8; }
+
 html[data-theme] body { background: var(--ceo-background); color: var(--ceo-text); }
 .dashboard-page input, .dashboard-page select, .dashboard-page textarea { color-scheme: inherit; }

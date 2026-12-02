@@ -31,7 +31,7 @@
 .member-details-history th { position: static; white-space: normal; font-size: 11px; padding: 12px 8px; }
 .member-details-history td.member-history-empty { padding: 16px 12px; text-align: center; font-size: 13px; color: var(--ceo-muted); line-height: 1.6; }
 
-.member-attendance-stat .member-stat-icon { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-bottom: 12px; border-radius: 8px; background: var(--ceo-accent-soft); color: var(--ceo-accent); }
+.member-attendance-stat .member-stat-icon { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-bottom: 12px; border-radius: 8px; background: var(--ceo-raised); color: var(--ceo-muted); }
 .member-stat-icon svg { width: 18px; height: 18px; }
 .member-history-empty svg { display: block; width: 24px; height: 24px; margin: 0 auto 8px; color: var(--ceo-muted); }
 .member-history-empty span { display: block; }

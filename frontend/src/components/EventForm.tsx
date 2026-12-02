@@ -15,6 +15,7 @@ export default function EventForm({ event, organizationId, onCancel, onSaved }: 
   const [name, setName] = useState(event?.event_name ?? "");
   const [type, setType] = useState(event?.event_type ?? "");
   const [startsAt, setStartsAt] = useState(event ? toLocalInput(event.starts_at) : "");
+  const [location, setLocation] = useState(event?.location ?? "");
   const [description, setDescription] = useState(event?.description ?? "");
   const submitting = useRef(false);
   const headingId = useId();
@@ -30,11 +31,13 @@ export default function EventForm({ event, organizationId, onCancel, onSaved }: 
     setSaving(true);
     setError("");
     try {
+      const savedLocation = location.trim() || null;
       const values = {
         event_name: name.trim(),
         event_type: type.trim() || null,
         description: description.trim() || null,
         starts_at: new Date(startsAt).toISOString(),
+        ...(savedLocation !== (event?.location ?? null) ? { location: savedLocation } : {}),
       };
       if (event) await updateEvent(organizationId, event.event_id, values);
       else await createEvent(organizationId, values);
@@ -53,6 +56,7 @@ export default function EventForm({ event, organizationId, onCancel, onSaved }: 
       <label className="event-field-wide">Event name<input value={name} maxLength={200} onChange={e => setName(e.target.value)} required autoFocus placeholder="e.g. Fall welcome meeting" /></label>
       <label>Date &amp; time<input type="datetime-local" value={startsAt} onChange={e => setStartsAt(e.target.value)} required aria-describedby={`${headingId}-timezone`} /><small id={`${headingId}-timezone`}>{timezone}</small></label>
       <label>Event type <span>Optional</span><input value={type} maxLength={50} onChange={e => setType(e.target.value)} placeholder="e.g. Workshop" /></label>
+      <label className="event-field-wide">Location <span>Optional</span><input value={location} maxLength={200} onChange={e => setLocation(e.target.value)} placeholder="e.g. Engineering Hall B-201" /></label>
       <label className="event-field-wide">Description <span>Optional</span><textarea value={description} maxLength={2000} rows={3} onChange={e => setDescription(e.target.value)} placeholder="What should officers know about this event?" /></label>
     </fieldset>
     {error && <p className="event-notice event-error" role="alert">{error}</p>}

@@ -19,7 +19,9 @@ class EventCreate(BaseModel):
     starts_at: AwareDatetime
     event_type: str | None = Field(default=None, max_length=50)
 
-    @field_validator("description", "event_type", mode="before")
+    location: str | None = Field(default=None, max_length=200)
+
+    @field_validator("description", "event_type", "location", mode="before")
     @classmethod
     def empty_to_none(cls, value):
         """Store blank optional text as missing information."""
@@ -54,6 +56,7 @@ class EventResponse(BaseModel):
     event_name: str
     description: str | None = None
     starts_at: datetime
+    location: str | None = None
     event_type: str | None = None
     status: EventStatus
     check_in_token: str

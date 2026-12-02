@@ -10,7 +10,7 @@
 .event-document-list li{padding:16px 0;border-bottom:1px solid var(--ceo-border);overflow-wrap:anywhere}
 .event-document-list small{display:block;margin:6px 0;font-size:12px}
 .events-page .event-title-link,.event-details .event-document-title{border:0;background:transparent;padding:0;text-align:left;font-weight:600;color:var(--ceo-text);cursor:pointer}
-.events-page .event-title-link:hover,.event-details .event-document-title:hover{color:#2563eb;background:transparent}
+.events-page .event-title-link:hover,.event-details .event-document-title:hover{color:var(--ceo-accent-text);background:transparent}
 .event-details button:focus-visible{outline:2px solid var(--ceo-accent);outline-offset:3px}
 
 .event-details{box-shadow:0 24px 80px rgb(15 23 42 / 20%)}
