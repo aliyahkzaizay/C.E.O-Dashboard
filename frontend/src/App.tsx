@@ -5,6 +5,8 @@ import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import Dashboard from "./pages/Dashboard";
 import WelcomeScreen from "./components/WelcomeScreen";
+import { useSearchParams } from "react-router";
+import { AuthLayout, PublicInfoPage } from "./components/PublicSite";
 import "./App.css";
 
 /**
@@ -21,7 +23,9 @@ function App() {
   const [welcomeMode, setWelcomeMode] = useState<"signup" | "signin" | null>(null);
   const finishWelcome = useCallback(() => setWelcomeMode(null), []);
   const [pendingInvitation, setPendingInvitation] = useState(readPendingInvitation);
-  const [isSignUp, setIsSignUp] = useState(true);
+  const [search, setSearch] = useSearchParams();
+  const page = search.get("page");
+  const isSignUp = search.get("mode") === "signup";
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -170,7 +174,12 @@ function App() {
       setFullName("");
       setEmail("");
       setPassword("");
-      setIsSignUp(false);
+      if (isSignUp) {
+        setSearch(params => {
+          params.delete("mode");
+          return params;
+        }, { replace: true });
+      }
       setMessage("You have signed out.");
     } catch (err) {
       setError(
@@ -179,6 +188,10 @@ function App() {
     } finally {
       setIsLoading(false);
     }
+  }
+
+  if (page === "about" || page === "developers" || page === "help") {
+    return <PublicInfoPage page={page} signedIn={!!session} />;
   }
 
   if (!isCheckingSession && session) {
@@ -208,44 +221,21 @@ function App() {
   }
 
   return (
-    <main className="auth-page">
-      <section className="brand-panel">
-
-        <img
-
-        className="dashboard-preview"
-        src="/images/dashboard-preview.png"
-        alt=""
-        
-        />
-        <div>
-          <h1>C.E.O</h1>
-          <h2>Club Engagement Operations</h2>
-          <p>Keep track of all your club stats, in one place.</p>
-        </div>
-      </section>
-
-      <section className="form-panel">
+    <AuthLayout>
         <div className="form-content">
           {isCheckingSession ? (
             <p role="status">Loading your account…</p>
           ) : (
             <>
-              <h2>{isSignUp ? "Create an Account" : "Sign in"}</h2>
-              <p className="form-description">
-                {isSignUp
-                  ? "Create an account and get started managing your club smarter."
-                  : "Welcome back to C.E.O."}
-              </p>
-
+              <h2>{isSignUp ? "Create an account" : "Sign in"}</h2>
               {pendingInvitation && <p role="status">You have a club invitation. Sign in or create an account with the invited email to continue.</p>}
               <form onSubmit={handleSubmit}>
                 {isSignUp && (
                   <label>
-                    <span className="sr-only">Full Name</span>
+                    Full name
                     <input
                       name="fullName"
-                      placeholder="Full Name"
+                      placeholder="Your name"
                       autoComplete="name"
                       required
                       value={fullName}
@@ -255,11 +245,11 @@ function App() {
                 )}
 
                 <label>
-                  <span className="sr-only">Email</span>
+                  Email
                   <input
                     name="email"
                     type="email"
-                    placeholder="Email"
+                    placeholder="you@example.org"
                     autoComplete="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
@@ -268,12 +258,12 @@ function App() {
                 </label>
 
                 <label>
-                  <span className="sr-only">Password</span>
+                  Password
                   <input
                     key={isSignUp ? "new-password" : "current-password"}
                     name="password"
                     type="password"
-                    placeholder="Password"
+                    placeholder="Enter your password"
                     autoComplete={isSignUp ? "new-password" : "current-password"}
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
@@ -285,29 +275,32 @@ function App() {
                 {message && <p role="status">{message}</p>}
 
                 <button
-                  className="submit-button"
+                  className="primary"
                   type="submit"
                   disabled={isLoading}
                 >
-                  {isLoading ? "Please wait…" : isSignUp ? "Sign up" : "Sign in"}
+                  {isLoading ? "Please wait…" : isSignUp ? "Create an account" : "Sign in"}
                 </button>
               </form>
 
-              <button
-                className="switch-button"
-                type="button"
-                disabled={isLoading}
-                onClick={() => setIsSignUp(!isSignUp)}
-              >
-                {isSignUp
-                  ? "Already have an account? Sign in"
-                  : "New to C.E.O.? Create an account"}
-              </button>
+              <p className="auth-switch">
+                {isSignUp ? "Already have an account?" : "New to C.E.O.?"}{" "}
+                <button className="switch-button" type="button" disabled={isLoading} onClick={() => {
+                  setError("");
+                  setMessage("");
+                  setSearch(params => {
+                    if (isSignUp) params.delete("mode");
+                    else params.set("mode", "signup");
+                    return params;
+                  });
+                }}>
+                  {isSignUp ? "Sign in" : "Create an account"}
+                </button>
+              </p>
             </>
           )}
         </div>
-      </section>
-    </main>
+    </AuthLayout>
   );
 }
 
