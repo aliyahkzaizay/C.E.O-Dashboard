@@ -35,15 +35,14 @@ export default function JoinClubForm({ initialToken, email, onJoined, onCancel }
   }
 
   return (
-    <section className="dashboard-welcome">
-      <h2>Join a club</h2>
-      <p>Accept an owner’s invitation using the same verified email it was sent to.</p>
-      <p>Signed in as {email}</p>
+    <section className="dashboard-welcome club-setup-card" aria-label="Club invitation details">
+      <p>Use the invitation sent to your verified email.</p>
       <form className="create-club-form" onSubmit={handleJoin} aria-busy={busy}>
         <fieldset disabled={busy}>
           <label htmlFor="join-link">Invitation link</label>
-          <input id="join-link" value={value} onChange={event => setValue(event.target.value)} required autoComplete="off" spellCheck={false} />
-          <p>New officers receive admin access. Finance editing requires separate owner permission.</p>
+          <input id="join-link" value={value} onChange={event => setValue(event.target.value)} required autoComplete="off" spellCheck={false} placeholder="Paste your invitation link" />
+          {initialToken && <p role="status">Invitation loaded.</p>}
+          <p className="join-account">Signed in as <strong>{email}</strong></p>
           {error && <p role="alert">{error}</p>}
           <div className="create-club-actions">
             <button type="submit">{busy ? "Joining…" : "Accept invitation"}</button>

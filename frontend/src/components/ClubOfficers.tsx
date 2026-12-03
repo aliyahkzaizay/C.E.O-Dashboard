@@ -83,7 +83,7 @@ export default function ClubOfficers({ organizationId, canEdit }: { organization
   const current = result?.attempt === attempt ? result : null;
 
   return (
-    <section className="dashboard-welcome club-officers" aria-labelledby="club-officers-heading">
+    <section className="club-officers" aria-labelledby="club-officers-heading">
       <h2 id="club-officers-heading">Club officers</h2>
       {!current ? <p role="status">Loading club officers…</p> : "error" in current ? (
         <><p role="alert">{current.error}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Retry</button></>

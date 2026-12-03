@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { ClubAvatar } from "./ClubPhoto";
 import type { Club } from "../hooks/useClubs";
 
 export type ClubSelectorProps = {
   clubs: Club[];
   selectedClubId: string | null;
+  photoUrl?: string;
   onSelectClub: (id: string) => void;
   clubsLoading: boolean;
   clubsError: string;
@@ -20,7 +22,7 @@ export type ClubSelectorProps = {
 
 /** Shared club selector and navigation. Home and Settings are available to every signed-in user. */
 export default function Sidebar({
-  clubs, selectedClubId, onSelectClub, clubsLoading, clubsError, onRetryClubs, onCreateClub, onJoinClub, onHome, onMembers, onEvents, onFinance, onSettings, onSignOut, isSigningOut, activeView,
+  clubs, selectedClubId, photoUrl, onSelectClub, clubsLoading, clubsError, onRetryClubs, onCreateClub, onJoinClub, onHome, onMembers, onEvents, onFinance, onSettings, onSignOut, isSigningOut, activeView,
 }: ClubSelectorProps & { onSignOut: () => Promise<void>; isSigningOut: boolean }) {
   const dropdown = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -68,7 +70,10 @@ export default function Sidebar({
               aria-controls={dropdownId}
               onClick={() => setIsOpen(value => !value)}
             >
-              {clubsLoading ? "Loading clubs…" : clubsError ? "Clubs unavailable" : selectedClub?.organization_name ?? "Select a club"}
+              <span className="club-selector-label">
+                {!clubsLoading && !clubsError && selectedClub && <ClubAvatar name={selectedClub.organization_name} url={photoUrl} />}
+                <span>{clubsLoading ? "Loading clubs…" : clubsError ? "Clubs unavailable" : selectedClub?.organization_name ?? "Select a club"}</span>
+              </span>
               <span className="club-selector-arrow" aria-hidden="true">⌄</span>
             </button>
             <div className="club-dropdown-list" id={dropdownId} inert={!isOpen}>

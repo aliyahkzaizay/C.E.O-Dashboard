@@ -1,26 +1,13 @@
 import { useLayoutEffect, useState } from "react";
 
-export const accentPresets = [
-  { id: "evergreen", label: "Evergreen" },
-  { id: "deep-teal", label: "Deep Teal" },
-  { id: "terracotta", label: "Terracotta" },
-  { id: "oxblood", label: "Oxblood" },
-  { id: "ochre", label: "Ochre" },
-  { id: "mulberry", label: "Mulberry" },
-] as const;
-
-export type Appearance = {
-  theme: "light" | "dark" | "system";
-  accent: typeof accentPresets[number]["id"];
-};
-const defaults: Appearance = { theme: "system", accent: "evergreen" };
+export type Appearance = { theme: "light" | "dark" | "system" };
+const defaults: Appearance = { theme: "system" };
 
 function read(userId: string): Appearance {
   try {
     const saved = JSON.parse(localStorage.getItem(`ceo:appearance:${userId}`) || "null");
     return {
       theme: ["light", "dark", "system"].includes(saved?.theme) ? saved.theme : defaults.theme,
-      accent: accentPresets.find(preset => preset.id === saved?.accent)?.id ?? defaults.accent,
     };
   } catch { return defaults; }
 }
@@ -35,13 +22,11 @@ export function useAppearance(userId: string) {
     function apply() {
       root.dataset.theme = appearance.theme === "system" ? (media.matches ? "dark" : "light") : appearance.theme;
     }
-    root.dataset.accent = appearance.accent;
     apply();
     media.addEventListener("change", apply);
     return () => {
       media.removeEventListener("change", apply);
       delete root.dataset.theme;
-      delete root.dataset.accent;
     };
   }, [appearance]);
   function updateAppearance(next: Appearance) {

@@ -12,7 +12,7 @@ type Invitation = {
   revoked_at: string | null;
 };
 
-type ClubInvitationsProps = { organizationId: string; organizationName: string };
+type ClubInvitationsProps = { organizationId: string };
 
 function status(invitation: Invitation) {
   if (invitation.accepted_at) return "Accepted";
@@ -21,7 +21,7 @@ function status(invitation: Invitation) {
 }
 
 /** Owner controls for creating, copying, listing, and cancelling invitations. */
-export default function ClubInvitations({ organizationId, organizationName }: ClubInvitationsProps) {
+export default function ClubInvitations({ organizationId }: ClubInvitationsProps) {
   const [email, setEmail] = useState("");
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -101,9 +101,8 @@ export default function ClubInvitations({ organizationId, organizationName }: Cl
   }
 
   return (
-    <section className="dashboard-welcome invitations-panel">
+    <section className="invitations-panel">
       <h2>Officer invitations</h2>
-      <p>{organizationName}</p>
       <p>Invite an officer by email. They receive admin access with finance editing off.</p>
       <form className="create-club-form" onSubmit={create} aria-busy={busy}>
         <fieldset disabled={busy}>

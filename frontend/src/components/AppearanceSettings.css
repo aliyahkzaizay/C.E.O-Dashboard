@@ -5,20 +5,3 @@
 .appearance-choices{display:flex;gap:8px;flex-wrap:wrap}
 .appearance-settings button{font:inherit;border:1px solid var(--ceo-border);border-radius:8px;padding:10px 14px;background:var(--ceo-surface);color:var(--ceo-text);min-height:44px}
 .appearance-settings button[aria-pressed=true]{border-color:var(--ceo-accent-text);box-shadow:0 0 0 1px var(--ceo-accent-text);background:var(--ceo-accent-soft)}
-
-.appearance-accent {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.appearance-accent-swatch {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--ceo-preset-light);
-}
-
-:root[data-theme=dark] .appearance-accent-swatch {
-  background: var(--ceo-preset-dark);
-}
