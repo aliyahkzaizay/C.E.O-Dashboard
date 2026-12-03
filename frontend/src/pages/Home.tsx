@@ -39,7 +39,18 @@ function HomeEvents({ clubId, upcoming, onEvents, onEditEvent }: { clubId: strin
         return <li key={event.event_id}>
           <div className="home-event-date" aria-hidden="true"><span>{date.toLocaleDateString(undefined, { month: "short" })}</span><strong>{date.getDate()}</strong></div>
           <div className="home-event-info"><h3>{event.event_name}</h3>
-            <time dateTime={event.starts_at}>{date.toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })}</time>
+            <div className="home-event-metadata">
+              <time dateTime={event.starts_at}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                {date.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })}
+              </time>
+              {event.location && (
+                <span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M19 10c0 5-7 11-7 11s-7-6-7-11a7 7 0 1 1 14 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>
+                  {event.location}
+                </span>
+              )}
+            </div>
             {event.event_type && <p>{event.event_type}</p>}</div>
           {!upcoming && <span className={`home-event-status ${event.status}`}>{event.status === "cancelled" ? "Cancelled" : "Scheduled"}</span>}
           <button className="home-edit-event" type="button" title={`Edit ${event.event_name}`} aria-label={`Edit ${event.event_name}`} onClick={() => onEditEvent(event)}>
@@ -123,7 +134,6 @@ export default function Home({ club, onMembers, onFinance, onEvents, onEditEvent
   }, [club.organization_id, attempt]);
 
   return <div className="home-overview">
-    <div className="home-context"><p>{club.organization_name}</p><span>Club overview</span></div>
     <div className="home-metrics">
       <button className="home-card home-metric home-member-link" type="button" onClick={onMembers} aria-label="Total Members — open roster">
         <MetricIcon kind="members" /><span><span className="home-metric-label">Total Members</span><strong>{current?.total ?? "—"}</strong><small>{!current ? "Loading…" : current.error ? "Count unavailable" : "View roster"}</small></span><span className="home-arrow" aria-hidden="true">↗</span>

@@ -1,7 +1,7 @@
 import { getSupabase } from "./supabase";
 
 export type EventStatus = "scheduled" | "cancelled";
-export type EventInput = { event_name: string; description: string | null; starts_at: string; event_type: string | null };
+export type EventInput = { event_name: string; description: string | null; starts_at: string; location?: string | null; event_type: string | null };
 export type CeoEvent = EventInput & {
   event_id: string;
   organization_id: string;

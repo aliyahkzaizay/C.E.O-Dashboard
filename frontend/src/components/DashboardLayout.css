@@ -1,6 +1,5 @@
 /* Full-height shell: fixed-width sidebar and flexible content column. */
 .dashboard-page {
-  --dashboard-blue: var(--ceo-accent);
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);
   min-height: 100svh;
@@ -8,10 +7,15 @@
   color: var(--ceo-text);
 }
 
-/* White sidebar separates navigation from the workspace. */
+/* The sidebar uses its own surface in dark mode. */
 .dashboard-sidebar {
+  --ceo-accent: var(--ceo-text);
+  --ceo-on-accent: var(--ceo-surface);
+  --ceo-accent-text: var(--ceo-text);
+  --ceo-accent-soft: var(--ceo-raised);
+  --ceo-focus: var(--ceo-muted);
   padding: 32px 20px;
-  background: var(--ceo-surface);
+  background: var(--ceo-sidebar, var(--ceo-surface));
   border-right: 1px solid var(--ceo-border);
 }
 
@@ -40,7 +44,7 @@
   font-weight: 600;
 }
 
-/* Vertical navigation with blue highlighting for the current page. */
+/* Vertical navigation uses the accent on the current label. */
 .dashboard-sidebar nav {
   display: grid;
   gap: 10px;
@@ -64,9 +68,12 @@
 }
 
 .dashboard-page .nav-item-active {
-  background: var(--dashboard-blue);
-  color: var(--ceo-on-accent);
+  color: var(--ceo-accent-text);
   font-weight: 600;
+}
+
+.dashboard-page .nav-item-active .sidebar-icon {
+  color: var(--ceo-muted);
 }
 
 .dashboard-page .nav-item span {
@@ -130,8 +137,8 @@
 }
 
 .dashboard-content > header button:hover:not(:disabled) {
-  border-color: var(--dashboard-blue);
-  color: var(--dashboard-blue);
+  background: var(--ceo-raised);
+  border-color: var(--ceo-muted);
 }
 
 .dashboard-page button:focus-visible {
@@ -278,11 +285,13 @@
   .club-dropdown-list button { transition: none; }
 }
 
-/* Owner settings stay at the bottom of the shared sidebar. */
 .dashboard-sidebar { display: flex; flex-direction: column; }
-.dashboard-page .club-settings-button { margin-top: auto; width: 100%; }
-@media (max-width: 760px) {
-  .dashboard-page .club-settings-button { margin-top: 20px; }
+.sidebar-account h2 {
+  grid-column: 1 / -1;
+  padding-inline: 16px;
+  color: var(--ceo-muted);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 /* A new view gets a fresh wrapper so this entrance replays on every navigation.
@@ -312,18 +321,67 @@
 .dashboard-content { padding: 28px clamp(20px, 3vw, 40px); }
 .dashboard-content > header { gap: 20px; padding-bottom: 20px; }
 .dashboard-content > header h1 { font-size: 25px; }
-.dashboard-content > header > .dashboard-header-tools { margin-left: auto; gap: 12px; justify-content: flex-end; }
-.dashboard-header-actions, .dashboard-account-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.dashboard-account-controls { padding-left: 12px; border-left: 1px solid var(--ceo-border); }
-.dashboard-account-controls p { max-width: 190px; }
-.dashboard-content > header .dashboard-add-member { background: var(--ceo-accent); color: var(--ceo-on-accent); border-color: var(--ceo-accent); }
-.dashboard-content > header .dashboard-add-member:hover:not(:disabled) { background: var(--ceo-accent); color: var(--ceo-on-accent); filter: brightness(.95); }
 @media (max-width: 760px) {
   .dashboard-page { grid-template-columns: 1fr; }
   .dashboard-content { padding: 24px 20px; }
-  .dashboard-content > header > .dashboard-header-tools { margin-left: 0; width: 100%; justify-content: flex-start; }
-  .dashboard-account-controls { padding-left: 0; border-left: 0; }
-  .dashboard-header-actions { width: 100%; }
+}
+
+.dashboard-content > .dashboard-home-header {
+  gap: 10px;
+}
+
+.dashboard-content > .dashboard-home-header h1 {
+  font-size: clamp(25px, 3vw, 32px);
+}
+
+.dashboard-content > header > .dashboard-club-actions {
+  gap: 8px;
+}
+
+.dashboard-content > header .dashboard-add-member {
+  border-color: var(--ceo-accent);
+  background: var(--ceo-accent);
+  color: var(--ceo-on-accent);
+}
+
+.dashboard-content > header .dashboard-add-member:hover:not(:disabled) {
+  background: var(--ceo-accent);
+  border-color: var(--ceo-accent);
+  color: var(--ceo-on-accent);
+  filter: brightness(.95);
+}
+
+/* Desktop keeps the shell in the viewport while each view scrolls inside it. */
+@media (min-width: 761px) {
+  .dashboard-page {
+    height: 100dvh;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  .dashboard-sidebar {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .dashboard-sidebar .sidebar-account {
+    margin-top: auto;
+    padding-top: 24px;
+  }
+
+  .dashboard-content {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .dashboard-view {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+  }
 }
 
 /* Smaller club labels keep the selector quieter than navigation. */

@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { ClubAvatar } from "./ClubPhoto";
 import type { Club } from "../hooks/useClubs";
 
 export type ClubSelectorProps = {
   clubs: Club[];
   selectedClubId: string | null;
+  photoUrl?: string;
   onSelectClub: (id: string) => void;
   clubsLoading: boolean;
   clubsError: string;
@@ -20,8 +22,8 @@ export type ClubSelectorProps = {
 
 /** Shared club selector and navigation. Home and Settings are available to every signed-in user. */
 export default function Sidebar({
-  clubs, selectedClubId, onSelectClub, clubsLoading, clubsError, onRetryClubs, onCreateClub, onJoinClub, onHome, onMembers, onEvents, onFinance, onSettings, activeView,
-}: ClubSelectorProps) {
+  clubs, selectedClubId, photoUrl, onSelectClub, clubsLoading, clubsError, onRetryClubs, onCreateClub, onJoinClub, onHome, onMembers, onEvents, onFinance, onSettings, onSignOut, isSigningOut, activeView,
+}: ClubSelectorProps & { onSignOut: () => Promise<void>; isSigningOut: boolean }) {
   const dropdown = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -68,7 +70,10 @@ export default function Sidebar({
               aria-controls={dropdownId}
               onClick={() => setIsOpen(value => !value)}
             >
-              {clubsLoading ? "Loading clubs…" : clubsError ? "Clubs unavailable" : selectedClub?.organization_name ?? "Select a club"}
+              <span className="club-selector-label">
+                {!clubsLoading && !clubsError && selectedClub && <ClubAvatar name={selectedClub.organization_name} url={photoUrl} />}
+                <span>{clubsLoading ? "Loading clubs…" : clubsError ? "Clubs unavailable" : selectedClub?.organization_name ?? "Select a club"}</span>
+              </span>
               <span className="club-selector-arrow" aria-hidden="true">⌄</span>
             </button>
             <div className="club-dropdown-list" id={dropdownId} inert={!isOpen}>
@@ -123,9 +128,16 @@ export default function Sidebar({
               <svg className="sidebar-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 8V6a2 2 0 0 0-2-2H6a3 3 0 0 0 0 6h14v10H6a3 3 0 0 1-3-3V7" /><path d="M20 12h-5a2 2 0 0 0 0 4h5" /></svg>Finance
             </button>
           </nav>
-            <button className={`nav-item club-settings-button ${activeView === "settings" ? "nav-item-active" : ""}`} type="button" onClick={onSettings} aria-current={activeView === "settings" ? "page" : undefined}>
+          <nav className="sidebar-account" aria-labelledby="sidebar-account-label">
+            <h2 id="sidebar-account-label">Account Pages</h2>
+            <button className={`nav-item ${activeView === "settings" ? "nav-item-active" : ""}`} type="button" onClick={onSettings} aria-current={activeView === "settings" ? "page" : undefined}>
               <svg className="sidebar-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h3m6 0h7M4 17h9m6 0h1" /><circle cx="10" cy="7" r="3" /><circle cx="16" cy="17" r="3" /></svg>Settings
             </button>
+            <button className="nav-item" type="button" onClick={onSignOut} disabled={isSigningOut}>
+              <svg className="sidebar-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 4H5v16h5m4-12 4 4-4 4m-5-4h9" /></svg>
+              {isSigningOut ? "Signing out…" : "Sign out"}
+            </button>
+          </nav>
         </aside>
   );
 }
