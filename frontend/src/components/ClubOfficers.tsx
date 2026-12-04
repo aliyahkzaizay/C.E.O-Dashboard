@@ -9,7 +9,7 @@ type Officer = {
   access_role: "owner" | "admin";
 };
 
-function OfficerRow({ officer, organizationId, canEdit }: { officer: Officer; organizationId: string; canEdit: boolean }) {
+function OfficerRow({ officer, organizationId, canEdit, accessActions }: { officer: Officer; organizationId: string; canEdit: boolean; accessActions?: React.ReactNode }) {
   const [role, setRole] = useState(officer.club_role);
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -55,11 +55,16 @@ function OfficerRow({ officer, organizationId, canEdit }: { officer: Officer; or
           {error && <p role="alert">{error}</p>}
         </form>
       ))}
+      {accessActions}
     </li>
   );
 }
 
-export default function ClubOfficers({ organizationId, canEdit }: { organizationId: string; canEdit: boolean }) {
+export default function ClubOfficers({ organizationId, canEdit, onTransfer }: {
+  organizationId: string;
+  canEdit: boolean;
+  onTransfer: () => void;
+}) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ attempt: number; officers: Officer[] } | { attempt: number; error: string } | null>(null);
 
@@ -80,17 +85,51 @@ export default function ClubOfficers({ organizationId, canEdit }: { organization
     return () => controller.abort();
   }, [organizationId, attempt]);
 
+  const [changing, setChanging] = useState(false);
+  const [accessError, setAccessError] = useState("");
+
+  async function changeAccess(officer: Officer, action: "transfer" | "remove") {
+    if (!canEdit || changing) return;
+    const name = officer.full_name || "this officer";
+    if (!window.confirm(action === "transfer"
+      ? `Transfer ownership to ${name}? You will stay on as an officer.`
+      : `Remove club access for ${name}?`)) return;
+    setChanging(true);
+    setAccessError("");
+    try {
+      const { error } = await getSupabase().rpc("manage_organization_officer", {
+        p_organization_id: organizationId,
+        p_user_id: officer.user_id,
+        p_action: action,
+      });
+      if (error) throw error;
+      setAttempt(value => value + 1);
+      if (action === "transfer") onTransfer();
+    } catch {
+      setAccessError("Couldn’t update officer access. Refresh the team list and try again.");
+    } finally {
+      setChanging(false);
+    }
+  }
+
   const current = result?.attempt === attempt ? result : null;
 
   return (
     <section className="club-officers" aria-labelledby="club-officers-heading">
       <h2 id="club-officers-heading">Club officers</h2>
+      {accessError && <p role="alert">{accessError}</p>}
       {!current ? <p role="status">Loading club officers…</p> : "error" in current ? (
         <><p role="alert">{current.error}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Retry</button></>
       ) : current.officers.length ? (
         <ul className="account-clubs">
           {current.officers.map(officer => (
-            <OfficerRow key={officer.user_id} officer={officer} organizationId={organizationId} canEdit={canEdit} />
+            <OfficerRow key={officer.user_id} officer={officer} organizationId={organizationId} canEdit={canEdit}
+              accessActions={canEdit && officer.access_role === "admin" && (
+                <div className="club-role-form">
+                  <button type="button" disabled={changing} onClick={() => void changeAccess(officer, "transfer")}>Transfer ownership</button>
+                  <button type="button" disabled={changing} onClick={() => void changeAccess(officer, "remove")}>Remove access</button>
+                </div>
+              )} />
           ))}
         </ul>
       ) : <p>No officers to display.</p>}

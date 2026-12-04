@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { Club } from "../hooks/useClubs";
-import { listMembers } from "../lib/members";
+import { archiveMember, listMembers } from "../lib/members";
 import type { Member, MemberPage } from "../lib/members";
 import MemberDetails from "../components/MemberDetails";
 import MemberImport from "../components/MemberImport";
@@ -8,18 +8,21 @@ import MemberForm from "../components/MemberForm";
 import "./Members.css";
 
 /** Native popover escapes the scrollable table and closes on outside click or Escape. */
-function MemberActions({ name, onEdit }: { name: string; onEdit: () => void }) {
+function MemberActions({ name, busy, onEdit, onRemove }: { name: string; busy: boolean; onEdit: () => void; onRemove: () => void }) {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   return <>
-    <button className="member-row-actions" type="button" popoverTarget={id} aria-label={`Actions for ${name}`} onClick={event => {
+    <button className="member-row-actions" type="button" disabled={busy} popoverTarget={id} aria-label={`Actions for ${name}`} onClick={event => {
       const rect = event.currentTarget.getBoundingClientRect();
       if (panel.current) {
         panel.current.style.left = `${Math.max(8, Math.min(rect.right - 160, window.innerWidth - 168))}px`;
-        panel.current.style.top = `${Math.max(8, rect.bottom + 64 > window.innerHeight ? rect.top - 60 : rect.bottom + 4)}px`;
+        panel.current.style.top = `${Math.max(8, rect.bottom + 104 > window.innerHeight ? rect.top - 104 : rect.bottom + 4)}px`;
       }
     }}><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></button>
-    <div id={id} popover="auto" ref={panel} className="member-edit-popover"><button type="button" autoFocus onClick={() => { panel.current?.hidePopover(); onEdit(); }}>Edit member</button></div>
+    <div id={id} popover="auto" ref={panel} className="member-edit-popover">
+      <button type="button" autoFocus onClick={() => { panel.current?.hidePopover(); onEdit(); }}>Edit member</button>
+      <button className="member-remove-action" type="button" onClick={() => { panel.current?.hidePopover(); onRemove(); }}>Remove member</button>
+    </div>
   </>;
 }
 
@@ -35,6 +38,9 @@ export default function Members({ club, initiallyAdding = false }: { club: Club;
   const [editing, setEditing] = useState<Member | null>(null);
   const [adding, setAdding] = useState(initiallyAdding);
   const [notice, setNotice] = useState("");
+  const [removeError, setRemoveError] = useState("");
+  const [removing, setRemoving] = useState(false);
+  const removalInFlight = useRef(false);
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(""), 4000);
@@ -72,6 +78,25 @@ export default function Members({ club, initiallyAdding = false }: { club: Club;
   }, [club.organization_id, attempt]);
   function changeSearch(value: string) { setSearch(value); setOffset(0); }
   function closeForm() { setEditing(null); setAdding(false); addButton.current?.focus(); }
+  async function removeMember(member: Member) {
+    if (removalInFlight.current || !window.confirm(`Remove ${member.name} from the roster? Their attendance history will be kept.`)) return;
+    removalInFlight.current = true;
+    setRemoving(true);
+    setNotice("");
+    setRemoveError("");
+    try {
+      await archiveMember(club.organization_id, member.member_id);
+      if (editing?.member_id === member.member_id) closeForm();
+      if (selectedMemberId === member.member_id) setSelectedMemberId(null);
+      setAttempt(n => n + 1);
+      setNotice(`${member.name} was removed from the roster.`);
+    } catch (error) {
+      setRemoveError(error instanceof Error ? error.message : "Unable to remove this member.");
+    } finally {
+      removalInFlight.current = false;
+      setRemoving(false);
+    }
+  }
   const externalLabel = club.matching_method === "external_id" ? club.member_identifier_label : "External member ID";
   return <div className="members-page">
     {selectedMemberId && <MemberDetails key={selectedMemberId} organizationId={club.organization_id} memberId={selectedMemberId} identifierLabel={externalLabel} onClose={() => setSelectedMemberId(null)} onEdit={member => { setSelectedMemberId(null); setAdding(false); setEditing(member); setNotice(""); }} />}
@@ -81,17 +106,18 @@ export default function Members({ club, initiallyAdding = false }: { club: Club;
     </div>
     <div className="members-grid">
       <section className="member-card member-roster" aria-labelledby="roster-heading">
-        <div className="member-section-heading"><div><h2 id="roster-heading">Member Roster</h2><p>{club.organization_name}</p></div><div className="member-roster-actions"><button type="button" disabled={importing} onClick={() => { setImporting(true); setEditing(null); setAdding(false); setNotice(""); }}>Import members</button><button ref={addButton} disabled={importing} className="member-primary" type="button" aria-expanded={adding} onClick={() => { setEditing(null); setAdding(true); setNotice(""); }}>+ Add member</button></div></div>
+        <div className="member-section-heading"><h2 id="roster-heading">Member Roster</h2><div className="member-roster-actions"><button type="button" disabled={importing} onClick={() => { setImporting(true); setEditing(null); setAdding(false); setNotice(""); }}>Import members</button><button ref={addButton} disabled={importing} className="member-primary" type="button" aria-expanded={adding} onClick={() => { setEditing(null); setAdding(true); setNotice(""); }}>+ Add member</button></div></div>
         <div className="member-search"><label htmlFor="member-search">Search members</label><div><input id="member-search" type="search" placeholder="Name, email, or external ID" maxLength={100} value={search} onChange={event => changeSearch(event.target.value)} aria-controls="member-results" autoComplete="off" />{search && <button type="button" onClick={() => changeSearch("")}>Clear search</button>}</div></div>
         {importing && <MemberImport organizationId={club.organization_id} identifierLabel={externalLabel} onClose={() => { setImporting(false); addButton.current?.focus(); }} onImported={() => { changeSearch(""); setAttempt(n => n + 1); }} />}
         {(adding || editing) && <MemberForm key={editing?.member_id ?? "new"} member={editing ?? undefined} organizationId={club.organization_id} identifierLabel={externalLabel} onCancel={closeForm} onSaved={() => { const wasEditing = !!editing; closeForm(); if (!wasEditing) changeSearch(""); setAttempt(n => n + 1); setNotice(wasEditing ? "Member updated successfully." : "Member added successfully."); }} />}
         {notice && <p className="member-success" role="status">{notice}</p>}
+        {removeError && <p role="alert">{removeError}</p>}
         <div id="member-results" aria-busy={loading}>
           <p className="member-search-summary" role="status">{term && data ? `${data.total} matching ${data.total === 1 ? "member" : "members"}` : ""}</p>
           {loading ? <p className="member-empty" role="status">{term ? "Searching members…" : "Loading members…"}</p> : current?.error ? <div className="member-empty"><p role="alert">{current.error}</p><button type="button" onClick={() => setAttempt(n => n + 1)}>Retry</button></div> : data && data.total === 0 ? <div className="member-empty"><h3>{term ? "No matching members" : "No members yet"}</h3><p>{term ? "Try a different name, email, or external ID." : "Add your first member to start building this club’s roster."}</p>{term && <button type="button" onClick={() => changeSearch("")}>Clear search</button>}</div> : data && <>
-            <div className="member-table-scroll" tabIndex={0} role="region" aria-label="Member roster table"><table><thead><tr><th>Name</th><th>Email</th><th>{externalLabel}</th><th>Date joined</th><th>Status</th><th className="member-actions-column" scope="col">Actions</th></tr></thead><tbody>{data.items.map(member => {
+            <div className="member-table-scroll" tabIndex={0} role="region" aria-label="Member roster table"><table><thead><tr><th>Name</th><th>Email</th><th>{externalLabel}</th><th>Status</th><th className="member-actions-column" scope="col">Actions</th></tr></thead><tbody>{data.items.map(member => {
               const missing = club.matching_method === "email" ? !member.email : !member.external_member_id;
-              return <tr key={member.member_id}><td className="member-name"><button className="member-name-link" type="button" aria-haspopup="dialog" onClick={() => setSelectedMemberId(member.member_id)}>{member.name}</button>{missing && <span className="member-identifier-notice">{club.member_identifier_label} not provided</span>}</td><td>{member.email ?? "—"}</td><td>{member.external_member_id ?? "—"}</td><td>{member.date_joined ? new Date(`${member.date_joined}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—"}</td><td><span className="member-badge engagement-pending">Not enough data</span></td><td className="member-actions-column"><MemberActions name={member.name} onEdit={() => { setAdding(false); setEditing(member); setNotice(""); }} /></td></tr>;
+              return <tr key={member.member_id}><td className="member-name"><button className="member-name-link" type="button" aria-haspopup="dialog" onClick={() => setSelectedMemberId(member.member_id)}>{member.name}</button>{missing && <span className="member-identifier-notice">{club.member_identifier_label} not provided</span>}</td><td>{member.email ?? "—"}</td><td>{member.external_member_id ?? "—"}</td><td><span className="member-badge engagement-pending">Not enough data</span></td><td className="member-actions-column"><MemberActions name={member.name} busy={removing} onRemove={() => void removeMember(member)} onEdit={() => { setAdding(false); setEditing(member); setNotice(""); }} /></td></tr>;
             })}</tbody></table></div>
             <div className="member-pagination"><p>{offset + 1}–{offset + data.items.length} of {data.total} {term ? "matches" : "members"}</p><div><button type="button" disabled={offset === 0} onClick={() => setOffset(n => Math.max(0, n - 40))}>Previous</button><span>Page {Math.floor(offset / 40) + 1} of {Math.ceil(data.total / 40)}</span><button type="button" disabled={offset + 40 >= data.total} onClick={() => setOffset(n => n + 40)}>Next</button></div></div>
           </>}

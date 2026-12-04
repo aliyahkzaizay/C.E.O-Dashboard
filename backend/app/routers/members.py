@@ -95,6 +95,17 @@ async def update_member(
     return await member_service.update_member(client, organization_id, member_id, payload)
 
 
+@router.post("/{member_id}/archive", response_model=MemberResponse)
+async def archive_member(
+    organization_id: UUID,
+    member_id: UUID,
+    response: Response,
+    client: Annotated[httpx.AsyncClient, Depends(get_supabase_client)],
+) -> MemberResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return await member_service.archive_member(client, organization_id, member_id)
+
+
 @router.get("/{member_id}", response_model=MemberResponse)
 async def get_member(
     organization_id: UUID,
