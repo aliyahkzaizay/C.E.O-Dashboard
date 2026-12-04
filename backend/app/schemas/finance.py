@@ -36,6 +36,9 @@ class TransactionInput(FinanceInput):
     description: str = Field(min_length=1, max_length=200)
     category: str = Field(min_length=1, max_length=50)
     event_id: UUID | None = None
+    budget_id: UUID | None = None
+    budget_bucket_id: UUID | None = None
+    budget_item_id: UUID | None = None
     related_kind: Literal["meeting", "other"] | None = None
     related_label: str | None = Field(default=None, min_length=1, max_length=200)
 
@@ -44,6 +47,10 @@ class TransactionInput(FinanceInput):
         """Require either an event, paired custom fields, or no association."""
         if (self.related_kind is None) != (self.related_label is None):
             raise ValueError("Provide both the association kind and label.")
+        if (self.budget_id is None) != (self.budget_bucket_id is None) or (
+            self.budget_item_id is not None and self.budget_bucket_id is None
+        ) or (self.kind != "expense" and self.budget_id is not None):
+            raise ValueError("Choose a valid spending allocation for an expense.")
         if self.event_id and self.related_kind:
             raise ValueError("Choose an event or a custom association, not both.")
         return self

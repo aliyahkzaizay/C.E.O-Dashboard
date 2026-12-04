@@ -123,7 +123,11 @@ async def create_transaction(client, org_id, payload):
     if await get_settings(client, org_id) is None:
         raise HTTPException(409, "Set up club finances first.")
     await event_exists(client, org_id, payload.event_id)
-    data = payload.model_dump(mode="json") | {"organization_id": str(org_id)}
+    data = payload.model_dump(mode="json", exclude={"budget_id", "budget_bucket_id", "budget_item_id"}) | {"organization_id": str(org_id)}
+    if payload.budget_id:
+        data.update(budget_id=str(payload.budget_id), budget_bucket_id=str(payload.budget_bucket_id))
+        if payload.budget_item_id:
+            data["budget_item_id"] = str(payload.budget_item_id)
     rows = records(await request(client, "POST", "/rest/v1/finance_transactions", json=data, headers={"Prefer": "return=representation"}))
     if len(rows) != 1: raise HTTPException(502, "Couldn't confirm the transaction was saved.")
     return validate(rows[0], TransactionResponse, org_id)
