@@ -119,7 +119,7 @@ export default function Dashboard({ userId, email, fullName, accountCreatedAt, o
               <section className="dashboard-welcome team-settings" key={selectedClub.organization_id} aria-label="Club team">
                 <ClubPhotoSettings organizationId={selectedClub.organization_id} name={selectedClub.organization_name}
                   photoUrl={photoUrl} onSaved={refreshPhoto} canEdit={selectedClub.access_role === "owner"} />
-                <ClubOfficers organizationId={selectedClub.organization_id} canEdit={selectedClub.access_role === "owner"} />
+                <ClubOfficers key={selectedClub.organization_id} organizationId={selectedClub.organization_id} canEdit={selectedClub.access_role === "owner"} onTransfer={retry} />
                 {selectedClub.access_role === "owner" && (
                   <div ref={node => {
                     if (node && focusInvitations) node.querySelector<HTMLInputElement>("input[type=email]")?.focus();

@@ -32,7 +32,7 @@ export default function FinanceTrend({ transactions }: { transactions: FinanceTr
  const isoMonth = (date: Date)=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}`;
  const start = `${isoMonth(dates[0])}-01`;
  const end = `${isoMonth(new Date(now.getFullYear(),now.getMonth()+1,1))}-01`;
- const labels = dates.map(date=>date.toLocaleDateString("en-US",{month:"short",year:"2-digit"}));
+ const labels = dates.map(date=>date.toLocaleDateString("en-US",{month:"short"}));
  const monthly = labels.map((label,i) => {
   const rows = transactions.filter(row => row.date.startsWith(isoMonth(dates[i])));
   return { label, income: rows.filter(row=>row.kind === "income").reduce((sum,row)=>sum+row.cents,0), expense: rows.filter(row=>row.kind === "expense").reduce((sum,row)=>sum+row.cents,0), categories: [...new Set(rows.filter(row=>row.kind === "income").map(row=>row.category))].join(" · ") };
@@ -50,7 +50,7 @@ export default function FinanceTrend({ transactions }: { transactions: FinanceTr
  const dateX=(date:string)=>left+12+(Date.parse(date)-Date.parse(start))/(Date.parse(end)-Date.parse(start))*(right-left-24);
  const barWidth=Math.min(22,(right-left)/months*.3);
  const signed=(cents:number)=>`${cents>=0?"+":"−"}${money(Math.abs(cents))}`;
- const hits: Detail[] = view === "monthly" ? monthly.map((row,i)=>({key:row.label,title:row.label,subtitle:row.categories || undefined,rows:[["Income",money(row.income)],["Expenses",money(row.expense)]],change:`${signed(row.income-row.expense)} net change`,x:monthlyX(i),y:y(Math.max(row.income,row.expense))})) : lines.flatMap(line=>line.points.map(row=>({key:row.id,title:line.name,subtitle:`${row.date} · ${row.description}`,rows:[["This purchase",money(row.cents)],["Spent so far",money(row.total)]],change:`+${money(row.cents)} more spent`,x:dateX(row.date),y:y(row.total)})));
+ const hits: Detail[] = view === "monthly" ? monthly.map((row,i)=>({key:row.label,title:dates[i].toLocaleDateString("en-US",{month:"long"}),subtitle:row.categories || undefined,rows:[["Income",money(row.income)],["Expenses",money(row.expense)]],change:`${signed(row.income-row.expense)} net change`,x:monthlyX(i),y:y(Math.max(row.income,row.expense))})) : lines.flatMap(line=>line.points.map(row=>({key:row.id,title:line.name,subtitle:row.description,rows:[["This purchase",money(row.cents)],["Spent so far",money(row.total)]],change:`+${money(row.cents)} more spent`,x:dateX(row.date),y:y(row.total)})));
  const tipWidth=Math.min(235,Math.max(170,width-12));
  return <section className="finance-panel"><div className="finance-heading"><div><h2>Finance trends</h2><p>{view === "monthly" ? "Income and expenses" : "Cumulative event spending by purchase date"} · USD</p></div><label>Period<select value={months} onChange={e=>{hide();setMonths(Number(e.target.value));setRevision(n=>n+1);}}><option value={6}>Last 6 months</option><option value={3}>Last 3 months</option></select></label></div>
  <div className={`finance-tabs finance-trend-tabs ${view === "events" ? "is-events" : ""}`}><span aria-hidden="true" className="finance-tab-indicator" /><button type="button" aria-pressed={view === "monthly"} onClick={()=>changeView("monthly")}>Monthly totals</button><button type="button" aria-pressed={view === "events"} onClick={()=>changeView("events")}>By event</button></div>
