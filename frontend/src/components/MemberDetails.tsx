@@ -44,7 +44,7 @@ export default function MemberDetails({ organizationId, memberId, identifierLabe
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     }} onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) { const rect = event.currentTarget.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose(); } }}>
     <div className="member-details-content">
-      <header><div><h2 id={title}>{member?.name ?? "Member profile"}</h2>{member && <span className="member-badge engagement-pending">Not enough data</span>}</div><button type="button" autoFocus aria-label="Close member details" onClick={onClose}>×</button></header>
+      <header><div><h2 id={title}>{member?.name ?? "Member profile"}</h2></div><button type="button" autoFocus aria-label="Close member details" onClick={onClose}>×</button></header>
       {!current && <p role="status">Loading member details…</p>}
       {current?.error && <div><p role="alert">{current.error}</p><button type="button" onClick={() => setAttempt(n => n + 1)}>Retry</button></div>}
       {member && <>

@@ -42,6 +42,10 @@ export function updateMember(organizationId: string, memberId: string, changes: 
   return request<Member>(organizationId, { method: "PATCH", body: JSON.stringify(changes) }, `/${encodeURIComponent(memberId)}`);
 }
 
+export function archiveMember(organizationId: string, memberId: string) {
+  return request<Member>(organizationId, { method: "POST" }, `/${encodeURIComponent(memberId)}/archive`);
+}
+
 /** Fetch fresh details within the selected club; closing the panel aborts the request. */
 export function getMember(organizationId: string, memberId: string, signal: AbortSignal) {
   return request<Member>(organizationId, { signal }, `/${encodeURIComponent(memberId)}`);

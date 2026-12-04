@@ -61,6 +61,7 @@
 
 .member-edit-popover { position: fixed; margin: 0; padding: 5px; width: 160px; border: 1px solid var(--ceo-border); border-radius: 9px; background: var(--ceo-surface); box-shadow: 0 8px 24px rgb(15 23 42 / 12%); }
 .members-page .member-edit-popover button { width: 100%; text-align: left; border: 0; }
+.members-page .member-edit-popover button.member-remove-action { color: var(--ceo-danger); }
 .members-page .member-edit-popover button:hover { background: var(--ceo-raised); }
 /* Keep row labels readable on phones; the existing wrapper handles scrolling. */
 .members-page table { min-width: 620px; }

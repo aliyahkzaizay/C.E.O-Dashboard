@@ -42,6 +42,8 @@ def upstream(monkeypatch):
             return httpx.Response(200,json=[row] if state['settings'] or req.method=='POST' else [])
         if path=='/rest/v1/finance_transactions':
             row=TRANSACTION|{'transaction_id':ID,'organization_id':OTHER if state['wrong_org'] else ORG,'created_by':USER,'created_at':STAMP}
+            if state.get("budget_columns"):
+                row.update(budget_id=ID, budget_bucket_id=OTHER, budget_item_id=None)
             if req.method=='POST': row.update(json.loads(req.content))
             if req.method=='PATCH':
                 assert req.url.params['voided_at']=='is.null'
@@ -93,6 +95,13 @@ def test_cross_club_event_rejected(upstream):
     upstream['event']=False
     assert TestClient(app).post('/api/finance/transactions',headers=HEADERS,json=TRANSACTION|{'event_id':ID}).status_code==422
     assert not any(r.method=='POST' and r.url.path.endswith('finance_transactions') for r in upstream['calls'])
+
+
+def test_transaction_read_tolerates_new_budget_columns(upstream):
+    upstream["budget_columns"] = True
+    result = TestClient(app).get("/api/finance/transactions", headers=HEADERS)
+    assert result.status_code == 200
+    assert result.json()["items"][0]["transaction_id"] == ID
 
 
 def test_list_scope_and_bad_response(upstream):
