@@ -217,3 +217,23 @@ def test_member_detail_upstream_errors(upstream, status, expected):
 def test_member_detail_malformed_response(upstream, rows):
     upstream["detail_rows"] = rows
     assert detail().status_code == 502
+
+
+
+def test_remove_member_archives_only_that_record(upstream):
+    with TestClient(app) as client:
+        response = client.post(f"{URL}/archive", headers=HEADERS)
+
+    assert response.status_code == 200
+    assert response.json()["archived_at"]
+    assert response.json()["email"] == "alex@example.test"
+    assert set(json.loads(upstream["requests"][-1].content)) == {"archived_at"}
+
+
+def test_remove_member_rejects_non_officer(upstream):
+    upstream["role"] = None
+    with TestClient(app) as client:
+        response = client.post(f"{URL}/archive", headers=HEADERS)
+
+    assert response.status_code == 404
+    assert all(request.method != "PATCH" for request in upstream["requests"])

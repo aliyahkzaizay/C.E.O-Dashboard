@@ -5,6 +5,7 @@ URL, a publishable API key, the caller's bearer token, and a finite timeout.
 Never supply a service-role client: requests must retain the caller's RLS scope.
 """
 
+from datetime import datetime, timezone
 from uuid import UUID
 
 import httpx
@@ -160,6 +161,19 @@ async def update_member(
     changes: MemberUpdate,
 ) -> MemberResponse:
     """Edit only supplied fields on a current member within the authorized club."""
+    return await _patch_current_member(client, organization_id, member_id, changes.model_dump(mode="json", exclude_unset=True))
+
+
+async def archive_member(client: httpx.AsyncClient, organization_id: UUID, member_id: UUID) -> MemberResponse:
+    """Remove a member from the active roster while retaining their history."""
+    return await _patch_current_member(
+        client, organization_id, member_id, {"archived_at": datetime.now(timezone.utc).isoformat()}
+    )
+
+
+async def _patch_current_member(
+    client: httpx.AsyncClient, organization_id: UUID, member_id: UUID, changes: dict
+) -> MemberResponse:
     await require_club_access(client, organization_id)
     try:
         response = await client.patch(
@@ -169,7 +183,7 @@ async def update_member(
                 "member_id": f"eq.{member_id}",
                 "archived_at": "is.null",
             },
-            json=changes.model_dump(mode="json", exclude_unset=True),
+            json=changes,
             headers={"Prefer": "return=representation"},
         )
         if response.status_code == 409:
