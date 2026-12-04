@@ -71,6 +71,9 @@ class SettingsResponse(FinanceSettingsInput):
 
 class TransactionResponse(TransactionInput):
     """A stored transaction including its audit information."""
+    # New database columns can coexist with older API versions.
+    model_config = ConfigDict(extra="ignore")
+
     transaction_id: UUID
     organization_id: UUID
     created_by: UUID
