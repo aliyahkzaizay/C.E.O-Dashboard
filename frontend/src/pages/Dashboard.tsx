@@ -1,3 +1,4 @@
+import InvitationNotifications from "../components/InvitationNotifications";
 import AppearanceSettings from "../components/AppearanceSettings";
 import { useAppearance } from "../hooks/useAppearance";
 import { useEffect, useState } from "react";
@@ -27,6 +28,7 @@ type DashboardProps = {
 };
 
 type DashboardView = DashboardNavView | "events";
+const invitationAcceptedMessage = "Invitation accepted. Your club is now available.";
 
 /** Displays Home, club creation, invitation acceptance, or account settings in the shared layout. */
 export default function Dashboard({ userId, email, fullName, accountCreatedAt, onSignOut, isSigningOut, error, pendingInvitation, onClearInvitation }: DashboardProps) {
@@ -51,10 +53,16 @@ export default function Dashboard({ userId, email, fullName, accountCreatedAt, o
     return () => window.removeEventListener("popstate", clearTransientState);
   }, []);
 
+  useEffect(() => {
+    if (message !== invitationAcceptedMessage) return;
+    const timeout = window.setTimeout(() => setMessage(""), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [message]);
+
   function show(next: DashboardView, clubId = selectedClub?.organization_id ?? null) { onClearInvitation(); navigate(next as DashboardNavView, clubId); setMessage(""); setMemberFormOpen(false); setEventToEdit(null); setFocusInvitations(false); }
   function joined(id: string) {
     show("home", id);
-    setMessage("Invitation accepted. Your club is now available."); retry();
+    setMessage(invitationAcceptedMessage); retry();
   }
 
   return (
@@ -67,6 +75,7 @@ export default function Dashboard({ userId, email, fullName, accountCreatedAt, o
         onCreateClub: () => show("create"), onJoinClub: () => show("join"),
         onHome: () => show("home"), onMembers: () => show("members"), onEvents: () => show("events"), onFinance: () => show("finance"), onSettings: () => show("settings"), activeView,
       }}
+      notifications={<InvitationNotifications key={userId} onJoined={joined} />}
       overview={activeView === "home" && !isLoading && !clubsError && selectedClub ? (
         <div className="dashboard-club-actions" role="group" aria-label="Quick actions">
           {selectedClub.access_role === "owner" && (
