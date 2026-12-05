@@ -12,6 +12,47 @@ function ImportIssues({ issues }: { issues: ImportIssue[] }) {
   return <details className="import-issues"><summary>Review {issues.length} {issues.length === 1 ? "issue" : "issues"}</summary><ul>{issues.map((issue, index) => <li key={index}>{issue.row ? `Row ${issue.row}: ` : ""}{issue.message}</li>)}</ul></details>;
 }
 
+/** Example rows shown in the guide and in the downloadable template. */
+const SAMPLE_ROWS = [
+  { name: "Jordan Lee", email: "jordan.lee@example.com", id: "M-1001", joined: "2024-09-01", year: "2026" },
+  { name: "Priya Shah", email: "priya.shah@example.com", id: "M-1002", joined: "2025-01-15", year: "2027" },
+];
+
+/** Escape a value for CSV output. */
+const csvCell = (value: string) => (/[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
+
+/** Explain the expected file layout and offer a starter template. */
+function ImportFormatGuide({ identifierLabel }: { identifierLabel: string }) {
+  const headers = ["Name", "Email", identifierLabel, "Date joined", "Class year"];
+
+  function downloadTemplate() {
+    const lines = [headers, ...SAMPLE_ROWS.map(r => [r.name, r.email, r.id, r.joined, r.year])]
+      .map(line => line.map(csvCell).join(","));
+    const url = URL.createObjectURL(new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url; link.download = "member-import-template.csv"; link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return <details className="import-format">
+    <summary>What should my file look like?</summary>
+    <ul>
+      <li>Put column names in the <strong>first row</strong>, with one member per row below it.</li>
+      <li><strong>Name</strong> is required, plus at least one of <strong>Email</strong> or <strong>{identifierLabel}</strong>.</li>
+      <li><strong>Date joined</strong> and <strong>Class year</strong> are optional. Use dates like <code>YYYY-MM-DD</code>.</li>
+      <li>Excel files: only the first sheet is read. Maximum 2 MB and 2,000 rows.</li>
+      <li>Your column names don't have to match exactly. You can match them up in the next step.</li>
+    </ul>
+    <div className="import-table" role="region" aria-label="Example import file" tabIndex={0}>
+      <table>
+        <thead><tr>{headers.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
+        <tbody>{SAMPLE_ROWS.map(r => <tr key={r.id}><td>{r.name}</td><td>{r.email}</td><td>{r.id}</td><td>{r.joined}</td><td>{r.year}</td></tr>)}</tbody>
+      </table>
+    </div>
+    <button type="button" onClick={downloadTemplate}>Download CSV template</button>
+  </details>;
+}
+
 /** Coordinate upload, mapping, review and explicit save; API details stay in memberImports. */
 export default function MemberImport({ organizationId, identifierLabel, onClose, onImported }: Props) {
   const id = useId();
@@ -68,6 +109,8 @@ export default function MemberImport({ organizationId, identifierLabel, onClose,
   const step = result ? 3 : preview ? 2 : 1;
   const remainingIssues = preview?.issues.filter(issue => issue.row === null || !preview.rows.some(row => row.row_number === issue.row)) ?? [];
 
+
+
   return <section className="member-import" aria-labelledby={`${id}-title`} aria-busy={!!busy}>
     <div className="import-heading">
       <div><h3 id={`${id}-title`}>Import members</h3><p>Add your roster from a spreadsheet.</p></div>
@@ -83,7 +126,8 @@ export default function MemberImport({ organizationId, identifierLabel, onClose,
       <button type="button" disabled={!!busy} onClick={() => fileInput.current?.click()}>{file ? "Change file" : "Choose file"}</button>
     </div>
     {!preview && <div className="import-stage">
-      <p className="import-hint">Include a name and either email or external ID. Dates and class year are optional. For Excel, use the first sheet.</p>
+      <ImportFormatGuide identifierLabel={identifierLabel} />
+      {/* <p className="import-hint">Include a name and either email or external ID. Dates and class year are optional. For Excel, use the first sheet.</p> */}
       {file && <div className="import-footer"><button type="button" className="member-primary" disabled={!!busy} onClick={() => void run(false)}>{busy ? "Reading file…" : "Preview members"}</button></div>}
     </div>}
     {preview && !result && <div className="import-stage">
