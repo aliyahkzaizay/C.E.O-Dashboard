@@ -50,11 +50,11 @@
 .welcome-club-actions button:not(:disabled) { background: var(--ceo-accent); border-color: var(--ceo-accent); color: var(--ceo-on-accent); cursor: pointer; }
 
 /* Invitation controls and readable status rows on desktop and mobile. */
-.invitation-link-box { margin-top: 24px; padding: 20px; border: 1px solid var(--ceo-border); border-radius: 12px; background: var(--ceo-raised); }
-.invitation-link-box label { display: block; margin-bottom: 10px; overflow-wrap: anywhere; font-weight: 600; }
-.invitation-link-box input { width: 100%; min-height: 44px; padding: 10px; border: 1px solid var(--ceo-border); border-radius: 8px; background: var(--ceo-surface); font-size: 14px; }
+.invitation-copy-fallback { margin-top: 12px; }
+.invitation-copy-fallback label { display: block; margin-bottom: 10px; overflow-wrap: anywhere; font-weight: 600; }
+.invitation-copy-fallback input { width: 100%; min-height: 44px; padding: 10px; border: 1px solid var(--ceo-border); border-radius: 8px; background: var(--ceo-surface); font-size: 14px; }
 .invitations-panel button:not(.create-club-actions button) { min-height: 40px; padding: 8px 14px; border: 1px solid var(--ceo-border); border-radius: 8px; background: var(--ceo-surface); color: var(--ceo-text); cursor: pointer; }
-.invitation-link-box button { margin: 12px 0; }
+.invitation-copy-fallback button { margin: 12px 0; }
 .invitation-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 36px 0 16px; }
 .invitation-list-heading h3 { font-size: 18px; font-weight: 600; }
 .invitation-list { list-style: none; padding: 0; margin: 0; }
