@@ -30,7 +30,7 @@ export default function ClubInvitations({ organizationId }: ClubInvitationsProps
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
-  const [generated, setGenerated] = useState<{ id: string; link: string; email: string; expires: string } | null>(null);
+  const [copyFallback, setCopyFallback] = useState<{ id: string; link: string; message: string } | null>(null);
   const inFlight = useRef(false);
 
   useEffect(() => {
@@ -54,7 +54,7 @@ export default function ClubInvitations({ organizationId }: ClubInvitationsProps
     event.preventDefault();
     if (inFlight.current) return;
     inFlight.current = true;
-    setBusy(true); setError(""); setNotice(""); setGenerated(null);
+    setBusy(true); setError(""); setNotice(""); setCopyFallback(null);
     try {
       const recipient = email.trim().toLowerCase();
       const { data: sessionData, error: sessionError } = await getSupabase().auth.getSession();
@@ -71,10 +71,17 @@ export default function ClubInvitations({ organizationId }: ClubInvitationsProps
       const result = await response.json().catch(() => null);
       if (!response.ok) throw new Error(typeof result?.detail === "string" ? result.detail : "Couldn't create the invitation. Check that the backend is running.");
       if (!result?.invitation_id || typeof result.link !== "string" || typeof result.email_sent !== "boolean") throw new Error("The invitation response was incomplete. Refresh the invitation list before trying again.");
-      setGenerated({ id: result.invitation_id, link: result.link, email: result.email, expires: result.expires_at });
       setEmail("");
-      setNotice(result.email_sent ? "Invitation sent." : "Invitation created. Copy the invite link to share.");
       refresh();
+
+      const message = result.email_sent ? "Invitation sent." : "Invitation created, but the email couldn’t be sent.";
+      try {
+        await navigator.clipboard.writeText(result.link);
+        setNotice(`${message} Link copied to your clipboard.`);
+      } catch {
+        setCopyFallback({ id: result.invitation_id, link: result.link, message });
+        setNotice(`${message} Copy the link below to share it.`);
+      }
     } catch (err) { setError(requestError(err)); }
     finally { inFlight.current = false; setBusy(false); }
   }
@@ -86,7 +93,7 @@ export default function ClubInvitations({ organizationId }: ClubInvitationsProps
     try {
       const { error: rpcError } = await getSupabase().rpc("revoke_organization_invitation", { p_invitation_id: id });
       if (rpcError) throw rpcError;
-      if (generated?.id === id) setGenerated(null);
+      if (copyFallback?.id === id) setCopyFallback(null);
       setInvitations(current => current.filter(invitation => invitation.invitation_id !== id));
       setNotice("Invitation cancelled.");
       refresh();
@@ -95,9 +102,14 @@ export default function ClubInvitations({ organizationId }: ClubInvitationsProps
   }
 
   async function copy() {
-    if (!generated) return;
-    try { await navigator.clipboard.writeText(generated.link); setNotice("Invitation link copied."); }
-    catch { setNotice("Select the link below and copy it manually."); }
+    if (!copyFallback) return;
+    try {
+      await navigator.clipboard.writeText(copyFallback.link);
+      setNotice(`${copyFallback.message} Link copied to your clipboard.`);
+      setCopyFallback(null);
+    } catch {
+      setNotice("Select the link below and copy it manually.");
+    }
   }
 
   return (
@@ -113,12 +125,11 @@ export default function ClubInvitations({ organizationId }: ClubInvitationsProps
       </form>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      {generated && (
-        <div className="invitation-link-box">
-          <label htmlFor="generated-invite">Invitation for {generated.email}</label>
-          <input id="generated-invite" readOnly value={generated.link} onFocus={event => event.target.select()} />
-          <button type="button" onClick={copy}>Copy invite link</button>
-          <p>Expires {new Date(generated.expires).toLocaleString()}. Copy this link before leaving this screen.</p>
+      {copyFallback && (
+        <div className="invitation-copy-fallback">
+          <label htmlFor="generated-invite">Invitation link</label>
+          <input id="generated-invite" readOnly value={copyFallback.link} onFocus={event => event.target.select()} />
+          <button type="button" onClick={() => void copy()}>Copy invite link</button>
         </div>
       )}
       <div className="invitation-list-heading">
