@@ -8,6 +8,7 @@ type DashboardLayoutProps = {
   clubSelector: ClubSelectorProps;
   title: string;
   overview?: ReactNode;
+  notifications: ReactNode;
   onSignOut: () => Promise<void>;
   isSigningOut: boolean;
   children: ReactNode;
@@ -19,7 +20,7 @@ type DashboardLayoutProps = {
  * @returns The shared layout surrounding the current page's content.
  */
 export default function DashboardLayout({
-  title, overview, onSignOut, isSigningOut, children, clubSelector,
+  title, overview, notifications, onSignOut, isSigningOut, children, clubSelector,
 }: DashboardLayoutProps) {
     const [now, setNow] = useState(() => new Date());
 
@@ -49,7 +50,7 @@ export default function DashboardLayout({
                 {dateLabel}
               </time>
             </div>
-            {overview}
+            <div className="dashboard-header-actions">{overview}{notifications}</div>
           </header>
         <div className="dashboard-view" key={clubSelector.activeView}>
           {children}
