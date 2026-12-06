@@ -5,7 +5,7 @@ import type { Club } from "../hooks/useClubs";
 import { listMembers } from "../lib/members";
 import { eventDateStatus, listEvents, type CeoEvent } from "../lib/events";
 import { loadFinanceLedger, money, summarizeFinance } from "../lib/finance";
-import { getAttendanceReport, type AttendanceReport } from "../lib/attendanceAnalytics";
+import { useAttendanceReport, type AttendanceState } from "../hooks/useAttendanceReport";
 import "./Home.css";
 
 type Props = { club: Club; onMembers: () => void; onFinance: () => void; onEvents: () => void; onEditEvent: (event: CeoEvent) => void };
@@ -123,8 +123,6 @@ function HomeFinance({ clubId, onFinance }: { clubId: string; onFinance: () => v
   );
 }
 
-type AttendanceState = { report: AttendanceReport } | { error: string };
-
 function HomeAttendance({ state, onRetry, onEvents }: { state?: AttendanceState; onRetry: () => void; onEvents: () => void }) {
   const report = state && "report" in state ? state.report : undefined;
   const maximum = Math.max(1, ...(report?.monthly.map(month => month.average_attendees ?? 0) ?? []));
@@ -180,24 +178,8 @@ export default function Home({ club, onMembers, onFinance, onEvents, onEditEvent
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ attempt: number; total?: number; error?: string } | null>(null);
   const current = result?.attempt === attempt ? result : null;
-  const [attendanceAttempt, setAttendanceAttempt] = useState(0);
-  const [attendanceResult, setAttendanceResult] = useState<{ key: string; state: AttendanceState }>();
-  const attendanceKey = `${club.organization_id}:${attendanceAttempt}`;
-  const attendance = attendanceResult?.key === attendanceKey ? attendanceResult.state : undefined;
-  const latestMonth = (attendance && "report" in attendance) ? attendance.report.monthly.at(-1) : undefined;
+  const { attendance, latestMonth, retryAttendance } = useAttendanceReport(club.organization_id);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    void getAttendanceReport(club.organization_id, controller.signal).then(report => {
-      if (!controller.signal.aborted) setAttendanceResult({ key: attendanceKey, state: { report } });
-    }).catch(error => {
-      if (!controller.signal.aborted) setAttendanceResult({
-        key: attendanceKey,
-        state: { error: error instanceof Error ? error.message : "Couldn’t load attendance." },
-      });
-    });
-    return () => controller.abort();
-  }, [attendanceKey, club.organization_id]);
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
@@ -235,7 +217,7 @@ export default function Home({ club, onMembers, onFinance, onEvents, onEditEvent
     {current?.error && <div className="home-load-error"><p role="alert">{current.error}</p><button type="button" onClick={() => setAttempt(n => n + 1)}>Retry member count</button></div>}
 
     <div className="home-panels">
-      <HomeAttendance state={attendance} onEvents={onEvents} onRetry={() => setAttendanceAttempt(value => value + 1)} />
+      <HomeAttendance state={attendance} onEvents={onEvents} onRetry={retryAttendance} />
       <HomeFinance clubId={club.organization_id} onFinance={onFinance} />
       <HomeEvents clubId={club.organization_id} upcoming={false} onEvents={onEvents} onEditEvent={onEditEvent} />
       <HomeEvents clubId={club.organization_id} upcoming onEvents={onEvents} onEditEvent={onEditEvent} />

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useAttendanceReport } from "../hooks/useAttendanceReport";
 import { useEngagement } from "../hooks/useEngagement";
 import type { EngagementReport } from "../lib/attendanceAnalytics";
 import type { Club } from "../hooks/useClubs";
@@ -94,6 +95,7 @@ function MemberEngagementInsights({ state, onViewMember, settings }: {
 
 /** Display only the selected club's roster; parent keys this page by club ID. */
 export default function Members({ club, initiallyAdding = false }: { club: Club; initiallyAdding?: boolean }) {
+  const { attendance, latestMonth } = useAttendanceReport(club.organization_id);
   const [importing, setImporting] = useState(false);
   const [search, setSearch] = useState("");
   const [rosterCount, setRosterCount] = useState<{ attempt: number; total?: number; error?: string } | null>(null);
@@ -171,7 +173,14 @@ export default function Members({ club, initiallyAdding = false }: { club: Club;
     {selectedMemberId && <MemberDetails key={selectedMemberId} organizationId={club.organization_id} memberId={selectedMemberId} identifierLabel={externalLabel} onClose={() => setSelectedMemberId(null)} onEdit={member => { setSelectedMemberId(null); setAdding(false); setEditing(member); setNotice(""); }} />}
     <div className="member-metrics">
       <section className="member-card member-metric"><span className="metric-dot" aria-hidden="true" /><div><h2>Total Members</h2><strong>{rosterCount?.attempt === attempt ? rosterCount.total ?? "—" : "—"}</strong><p>{rosterCount?.attempt === attempt && rosterCount.error ? rosterCount.error : "Current roster"}</p></div></section>
-      <section className="member-card member-metric"><span className="metric-dot muted" aria-hidden="true" /><div><h2>Monthly Attendance</h2><strong>—</strong><p>View attendance on Home</p></div></section>
+      <section className="member-card member-metric">
+        <span className="metric-dot muted" aria-hidden="true" />
+        <div><h2>Monthly Attendance</h2>
+          <strong>{latestMonth?.total_attendees.toLocaleString() ?? "—"}</strong>
+          <p>{latestMonth ? latestMonth.no_events ? "No past events this month" : "Check-ins this month"
+            : attendance ? "Attendance unavailable" : "Loading…"}</p>
+        </div>
+      </section>
       <section className="member-card member-metric"><span className="metric-dot muted" aria-hidden="true" /><div><h2>Active Members</h2><strong>{engagement?.report?.active ?? "—"}</strong><p>Last 6 months</p></div></section>
     </div>
     <div className="members-grid">
