@@ -25,6 +25,8 @@ async def _request(client: httpx.AsyncClient, method: str, **kwargs) -> httpx.Re
             raise HTTPException(401, "Please sign in again.")
         if response.status_code == 403:
             raise HTTPException(403, "You do not have permission to access these events.")
+        if response.status_code == 409 and method == "DELETE":
+            raise HTTPException(409, "This event has linked records. Archive it to preserve its history.")
         if response.status_code == 409:
             raise HTTPException(409, "The event conflicts with its current state. Refresh events.")
         response.raise_for_status()
@@ -106,6 +108,20 @@ async def _read(client, org_id: UUID, event_id: UUID) -> dict:
 async def get_event(client, org_id: UUID, event_id: UUID) -> EventResponse:
     """Return details for an event in the authorized club."""
     return _event(await _read(client, org_id, event_id), org_id, event_id)
+
+
+async def delete_event(client, org_id: UUID, event_id: UUID) -> None:
+    """Permanently remove a closed, unfinalized event if no records reference it."""
+    response = await _request(client, "DELETE", params={
+        "organization_id": f"eq.{org_id}", "event_id": f"eq.{event_id}",
+        "check_in_open": "eq.false", "attendance_finalized_at": "is.null",
+    }, headers={"Prefer": "return=representation"})
+    rows = _records(response)
+    if not rows:
+        raise HTTPException(409, "This event is unavailable, has open check-in, or has finalized attendance.")
+    if len(rows) != 1:
+        raise HTTPException(502, "Couldn’t confirm the event was deleted. Refresh events.")
+    _event(rows[0], org_id, event_id)
 
 
 async def _save(client, org_id: UUID, event_id: UUID, previous: dict, changes: dict) -> EventResponse:

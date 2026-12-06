@@ -228,3 +228,26 @@
 .club-profile-dialog > p { margin-top: 4px; color: var(--ceo-muted); }
 .club-profile-dialog .create-club-form { margin-top: 14px; }
 .club-profile-dialog [role="status"] { margin-top: 8px; color: var(--ceo-success); font-size: 13px; }
+
+.club-officers .club-officer-more {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+.club-officer-menu {
+  position: fixed;
+  inset: auto;
+  width: 190px;
+  margin: 0;
+  padding: 6px;
+  color: var(--ceo-text);
+  background: var(--ceo-surface);
+  border: 1px solid var(--ceo-border);
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 15%);
+}
+.club-officer-menu button { display: block; width: 100%; border: 0; text-align: left; background: transparent; }
+.club-officer-menu button:hover:not(:disabled) { background: var(--ceo-raised); }
+.club-officer-menu .club-officer-danger { color: var(--ceo-danger); }

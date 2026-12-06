@@ -1,3 +1,4 @@
+from collections import defaultdict
 from dataclasses import dataclass
 
 from app.analytics.eligibility import club_events, confirmed_pairs, eligible_events
@@ -57,8 +58,11 @@ def organization_engagement(
     threshold: float,
     timezone: str = DEFAULT_TIMEZONE,
 ) -> list[MemberEngagement]:
+    by_member: dict[str, list[AttendanceRecord]] = defaultdict(list)
+    for record in attendance:
+        by_member[record.member_id].append(record)
     return [
-        member_engagement(member, events, attendance, period, threshold, timezone)
+        member_engagement(member, events, by_member.get(member.id, []), period, threshold, timezone)
         for member in members
         if member.organization_id == organization_id and not member.archived
     ]

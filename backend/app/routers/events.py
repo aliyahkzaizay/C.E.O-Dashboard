@@ -3,7 +3,7 @@ from typing import Annotated
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 
 from app.dependencies import get_officer_org_id
 from app.routers.members import get_supabase_client
@@ -39,6 +39,12 @@ async def get_event(event_id: UUID, org_id: OfficerOrg, client: SupabaseClient):
 async def update_event(event_id: UUID, body: EventUpdate, org_id: OfficerOrg, client: SupabaseClient):
     """Apply validated partial edits to a persisted event."""
     return await event_service.update_event(client, org_id, event_id, body)
+
+
+@router.delete("/{event_id}", status_code=204, response_class=Response)
+async def delete_event(event_id: UUID, org_id: OfficerOrg, client: SupabaseClient):
+    """Remove an event when nothing references it and its attendance is still unfinalized."""
+    await event_service.delete_event(client, org_id, event_id)
 
 
 @router.post("/{event_id}/open-checkin", response_model=EventSettingsResponse)

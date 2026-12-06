@@ -13,6 +13,12 @@ export type CeoEvent = EventInput & {
 };
 export type EventSettings = Pick<CeoEvent, "event_id" | "status" | "check_in_open" | "attendance_finalized_at" | "archived_at">;
 export type EventPage = { items: CeoEvent[]; total: number; limit: number; offset: number };
+export function eventDateStatus(event: CeoEvent, now: number) {
+  if (event.archived_at) return "Archived";
+  if (event.status === "cancelled") return "Cancelled";
+  return Date.parse(event.starts_at) > now ? "Scheduled" : "Past";
+}
+
 export type EventAction = "open-checkin" | "close-checkin" | "cancel" | "archive" | "finalize-attendance";
 
 /**
@@ -42,6 +48,7 @@ async function request<T>(organizationId: string, options: RequestInit, path = "
   if (!response.ok) {
     throw new Error(typeof body?.detail === "string" ? body.detail : response.status === 422 ? "Please check the event fields and try again." : writing ? "Couldn't confirm the change was saved. Refresh events before trying again." : "Unable to load events. Please try again.");
   }
+  if (response.status === 204) return undefined as T;
   if (!body) throw new Error("Invalid events response. Please try again.");
   return body as T;
 }
@@ -62,4 +69,9 @@ export function updateEvent(organizationId: string, eventId: string, changes: Pa
 }
 export function eventAction(organizationId: string, eventId: string, action: EventAction) {
   return request<EventSettings>(organizationId, { method: "POST" }, `/${encodeURIComponent(eventId)}/${action}`);
+}
+
+
+export function deleteEvent(organizationId: string, eventId: string) {
+  return request<void>(organizationId, { method: "DELETE" }, `/${encodeURIComponent(eventId)}`);
 }

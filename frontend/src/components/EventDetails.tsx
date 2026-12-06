@@ -5,7 +5,10 @@ import EventAttendance from "./EventAttendance";
 import "./EventDetails.css";
 
 /** Show event information and its existing private purchase-report documents. */
-export default function EventDetails({ event, organizationId, attendanceOnly = false, onClose }: { event: CeoEvent; organizationId: string; attendanceOnly?: boolean; onClose: () => void }) {
+export type EventDetailsEvent = Pick<CeoEvent, "event_id" | "event_name" | "starts_at">
+  & Partial<Pick<CeoEvent, "event_type" | "location" | "description">>;
+
+export default function EventDetails({ event, organizationId, attendanceOnly = false, onClose }: { event: EventDetailsEvent; organizationId: string; attendanceOnly?: boolean; onClose: () => void }) {
  const dialog = useRef<HTMLDialogElement>(null);
  const titleId = useId();
  const [closing, setClosing] = useState(false);
