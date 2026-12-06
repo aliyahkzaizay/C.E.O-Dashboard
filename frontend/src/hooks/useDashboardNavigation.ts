@@ -4,10 +4,11 @@ export type DashboardView = "home" | "members" | "events" | "finance" | "setting
 const views: DashboardView[] = ["home", "members", "events", "finance", "settings", "create", "join"];
 
 /** Read only supported pages. A club ID is a selection, never permission to access it. */
-function readNavigation(): { view: DashboardView; clubId: string | null } {
+function readNavigation(): { view: DashboardView; clubId: string | null; checkInEventId: string | null } {
   const params = new URLSearchParams(window.location.search);
   const candidate = params.get("view") as DashboardView | null;
-  return { view: candidate && views.includes(candidate) ? candidate : "home", clubId: params.get("club") || null };
+  const view = candidate && views.includes(candidate) ? candidate : "home";
+  return { view, clubId: params.get("club") || null, checkInEventId: view === "events" ? params.get("checkIn") || null : null };
 }
 
 /** Preserve navigation in the URL while leaving invitation/auth fragments untouched. */
@@ -19,13 +20,15 @@ export function useDashboardNavigation() {
     return () => window.removeEventListener("popstate", restore);
   }, []);
 
-  function navigate(view: DashboardView, clubId: string | null) {
+  function navigate(view: DashboardView, clubId: string | null, checkInEventId: string | null = null) {
     const url = new URL(window.location.href);
     url.searchParams.set("view", view);
     if (clubId) url.searchParams.set("club", clubId);
     else url.searchParams.delete("club");
+    if (view === "events" && checkInEventId) url.searchParams.set("checkIn", checkInEventId);
+    else url.searchParams.delete("checkIn");
     if (url.href !== window.location.href) window.history.pushState(null, "", url);
-    setNavigation({ view, clubId });
+    setNavigation({ view, clubId, checkInEventId });
   }
   return { ...navigation, navigate };
 }

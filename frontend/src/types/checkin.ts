@@ -5,19 +5,17 @@ export type CheckInInfo = {
 }
 
 export type CheckInResult = {
-  status: 'accepted' | 'already_checked_in' | 'pending_review'
+  status: 'accepted'
   message: string
 }
 
-// The agreed error shape from the API reference
+// Check-in request errors
 export class ApiError extends Error {
   code: string
   status: number
-  field: string | null
-  constructor(code: string, message: string, status = 0, field: string | null = null) {
+  constructor(code: string, message: string, status = 0) {
     super(message)
     this.code = code
     this.status = status
-    this.field = field
   }
 }

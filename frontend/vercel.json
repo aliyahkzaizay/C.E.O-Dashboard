@@ -4,6 +4,10 @@
     {
       "source": "/api/:path*",
       "destination": "https://ceo-api-ecru.vercel.app/api/:path*"
+    },
+    {
+      "source": "/check-in/:token",
+      "destination": "/index.html"
     }
   ]
 }

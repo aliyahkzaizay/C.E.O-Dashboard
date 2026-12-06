@@ -1,0 +1,68 @@
+import { useEffect, useId, useState } from "react";
+import EventAttendance from "../components/EventAttendance";
+import CheckInSharePanel from "../components/CheckInSharePanel";
+import { eventAction, getEvent, type CeoEvent } from "../lib/events";
+import "./Events.css";
+
+export default function EventCheckIn({ organizationId, clubName, eventId, onBack }: {
+  organizationId: string;
+  clubName: string;
+  eventId: string;
+  onBack: () => void;
+}) {
+  const attendanceId = useId();
+  const [showAttendance, setShowAttendance] = useState(false);
+  const [event, setEvent] = useState<CeoEvent>();
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void getEvent(organizationId, eventId, controller.signal).then(data => {
+      if (!controller.signal.aborted) setEvent(data);
+    }).catch(err => {
+      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Couldn’t load this event.");
+    });
+    return () => controller.abort();
+  }, [organizationId, eventId, attempt]);
+
+  async function setOpen(open: boolean) {
+    const settings = await eventAction(organizationId, eventId, open ? "open-checkin" : "close-checkin");
+    setEvent(current => current ? { ...current, ...settings } : current);
+  }
+
+  return (
+    <section className="events-page event-check-in-page" aria-label="Event check-in">
+      <button type="button" autoFocus onClick={onBack}>← Back to events</button>
+      {error ? (
+        <div><p role="alert">{error}</p><button type="button" onClick={() => {
+          setError("");
+          setAttempt(value => value + 1);
+        }}>Retry</button></div>
+      ) : !event ? <p role="status">Loading event check-in…</p>
+        : event.archived_at ? <p>This event is archived.</p>
+        : <>
+          <CheckInSharePanel
+            token={event.check_in_token}
+            eventName={event.event_name}
+            clubName={clubName}
+            officerActions={
+              <button type="button" className="share-panel-button" aria-expanded={showAttendance} aria-controls={attendanceId}
+                onClick={() => setShowAttendance(open => !open)}>
+                {showAttendance ? "Hide attendance" : "View attendance"}
+              </button>
+            }
+            attendance={
+              <div id={attendanceId} hidden={!showAttendance}>
+                {showAttendance && <EventAttendance organizationId={organizationId} eventId={eventId} />}
+              </div>
+            }
+            isOpen={event.check_in_open}
+            canToggle={event.status !== "cancelled" && !event.attendance_finalized_at}
+            disabledReason={event.status === "cancelled" ? "This event was cancelled." : "Attendance is finalized."}
+            onSetOpen={setOpen}
+          />
+        </>}
+    </section>
+  );
+}

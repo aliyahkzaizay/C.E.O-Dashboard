@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import CheckInSharePanel from '../components/CheckInSharePanel'
-import { setCheckInOpen } from '../lib/checkinAPI'
+import { mockSetCheckInOpen } from '../mocks/checkinMock'
 
 export default function SharePanelDemo() {
   const token = 'open-token'            // try 'fail-token' to test the error path
@@ -10,8 +10,8 @@ export default function SharePanelDemo() {
       token={token}
       isOpen={isOpen}
       onSetOpen={async (open) => {
-        const res = await setCheckInOpen(token, open)
-        setIsOpen(res.is_open)          // only after the backend confirms
+        const res = await mockSetCheckInOpen(token, open)
+        setIsOpen(res.is_open)
       }}
     />
   )

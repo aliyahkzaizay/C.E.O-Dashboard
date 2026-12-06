@@ -1,4 +1,10 @@
 .event-details{width:min(620px,calc(100vw - 32px));max-height:85dvh;overflow:auto;padding:24px;border:1px solid var(--ceo-border);border-radius:16px;background:var(--ceo-surface);color:var(--ceo-text)}
+.event-details--attendance {
+  position: fixed;
+  inset: 0;
+  height: fit-content;
+  margin: auto;
+}
 .event-details::backdrop{background:rgb(15 23 42 / 40%)}
 .event-details header{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .event-details header h2{font-size:22px;margin:0;overflow-wrap:anywhere}
