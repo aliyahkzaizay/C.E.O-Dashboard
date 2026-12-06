@@ -12,15 +12,12 @@ type LoadState =
   | { kind: 'invalid-link' }
   | { kind: 'error'; message: string }
 
-// Our own wording for each status; the server's message (if any) is used first.
-const STATUS_COPY: Record<CheckInResult['status'], { icon: string; title: string; body: string }> = {
-  accepted: { icon: '✓', title: 'You’re checked in', body: 'Thanks! Your check-in was recorded.' },
-  already_checked_in: { icon: '✓', title: 'Already checked in', body: 'You’ve already checked in for this event.' },
-  pending_review: { icon: '!', title: 'Sent for review', body: 'An officer will review your check-in.' },
-}
-
 export default function CheckInPage() {
   const { token = '' } = useParams()
+  return <CheckInForm key={token} token={token} />
+}
+
+function CheckInForm({ token }: { token: string }) {
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' })
   const [identifier, setIdentifier] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -48,6 +45,7 @@ export default function CheckInPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (submitting || load.kind !== 'ready' || !load.info.is_open) return
     setFormError(null)
     const value = identifier.trim()
     if (!value) { setFieldError('Please enter this field.'); return }
@@ -57,7 +55,8 @@ export default function CheckInPage() {
       setResult(await submitCheckIn(token, value))
     } catch (err) {
       const e = err as ApiError
-      if (e.code === 'CHECK_IN_CLOSED') setLoad({ kind: 'ready', info: { ...(load as any).info, is_open: false } })
+      if (e.code === 'CHECK_IN_CLOSED') setLoad({ kind: 'ready', info: { ...load.info, is_open: false } })
+      else if (e.status === 404) setLoad({ kind: 'invalid-link' })
       else if (e.status === 422) setFieldError(e.message)
       else if (e.status === 429) setFormError('Too many attempts. Please wait a moment and try again.')
       else if (e.code === 'NETWORK_ERROR') setFormError('Network error. Check your connection and try again.')
@@ -95,10 +94,10 @@ export default function CheckInPage() {
         )}
 
         {load.kind === 'ready' && result && (
-          <section className={`checkin-status checkin-status--${result.status}`} role="status">
-            <div className="checkin-status-icon" aria-hidden="true">{STATUS_COPY[result.status].icon}</div>
-            <h1 className="checkin-title">{STATUS_COPY[result.status].title}</h1>
-            <p className="checkin-text">{result.message || STATUS_COPY[result.status].body}</p>
+          <section className="checkin-status checkin-status--accepted" role="status">
+            <div className="checkin-status-icon" aria-hidden="true">✓</div>
+            <h1 className="checkin-title">{result.message}</h1>
+            <p className="checkin-text">Check that you used the email or member ID your club has on file.</p>
             <p className="checkin-eyebrow">{load.info.display_name}</p>
           </section>
         )}
@@ -127,6 +126,7 @@ export default function CheckInPage() {
                 aria-invalid={!!fieldError}
                 aria-describedby={fieldError ? 'identifier-error' : undefined}
                 disabled={submitting}
+                maxLength={254}
                 autoComplete="off"
               />
               {fieldError && <p id="identifier-error" className="checkin-field-error">{fieldError}</p>}

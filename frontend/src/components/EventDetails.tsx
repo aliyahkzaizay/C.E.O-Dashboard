@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { CeoEvent } from "../lib/events";
 import { downloadReport, listEventReports, type PurchaseReport } from "../lib/finance";
+import EventAttendance from "./EventAttendance";
 import "./EventDetails.css";
 
 /** Show event information and its existing private purchase-report documents. */
-export default function EventDetails({ event, organizationId, onClose }: { event: CeoEvent; organizationId: string; onClose: () => void }) {
+export default function EventDetails({ event, organizationId, attendanceOnly = false, onClose }: { event: CeoEvent; organizationId: string; attendanceOnly?: boolean; onClose: () => void }) {
  const dialog = useRef<HTMLDialogElement>(null);
  const titleId = useId();
  const [closing, setClosing] = useState(false);
@@ -28,12 +29,13 @@ export default function EventDetails({ event, organizationId, onClose }: { event
   setClosing(true);closeTimer.current=window.setTimeout(onClose,160);
  }
  useEffect(()=>{
+  if (attendanceOnly) return;
   const controller=new AbortController();
   void listEventReports(organizationId,event.event_id,controller.signal).then(reports=>{
    if(!controller.signal.aborted)setResult({attempt,reports,error:""});
   }).catch(error=>{if(!controller.signal.aborted)setResult({attempt,reports:[],error:error instanceof Error ? error.message : "Unable to load documents."});});
   return ()=>controller.abort();
- },[organizationId,event.event_id,attempt]);
+ },[organizationId,event.event_id,attempt,attendanceOnly]);
  async function download(report:PurchaseReport) {
   if(busy)return;
   setBusy(true);setError("");
@@ -48,14 +50,15 @@ export default function EventDetails({ event, organizationId, onClose }: { event
   }catch(error){setError(error instanceof Error ? error.message : "Unable to download document.");}
   finally{setBusy(false);}
  }
- return <dialog ref={dialog} className={`event-details ${closing ? "is-closing" : ""}`} aria-labelledby={titleId} onCancel={event=>{event.preventDefault();close();}}>
+ return <dialog ref={dialog} className={`event-details${attendanceOnly ? " event-details--attendance" : ""}${closing ? " is-closing" : ""}`} aria-labelledby={titleId} onCancel={event=>{event.preventDefault();close();}}>
   <header><h2 id={titleId}>{event.event_name}</h2><button type="button" autoFocus aria-label="Close event details" onClick={close}>×</button></header>
   <p>{new Date(event.starts_at).toLocaleString()}{event.event_type ? ` · ${event.event_type}` : ""}</p>
-  {event.location && <p>{event.location}</p>}
-  {event.description && <p className="event-details-description">{event.description}</p>}
-  <section aria-labelledby={`${titleId}-reports`}><h3 id={`${titleId}-reports`}>Purchase reports &amp; documents</h3>
+  {!attendanceOnly && event.location && <p>{event.location}</p>}
+  {!attendanceOnly && event.description && <p className="event-details-description">{event.description}</p>}
+  <EventAttendance key={event.event_id} organizationId={organizationId} eventId={event.event_id} />
+  {!attendanceOnly && <section aria-labelledby={`${titleId}-reports`}><h3 id={`${titleId}-reports`}>Purchase reports &amp; documents</h3>
    {!current ? <p role="status">Loading documents…</p> : current.error ? <div><p role="alert">{current.error}</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>Retry documents</button></div> : !current.reports.length ? <p>No purchase reports linked to this event yet.</p> : <ul className="event-document-list">{current.reports.map(report=><li key={report.id}><button className="event-document-title" type="button" aria-expanded={selected?.id===report.id} onClick={()=>{setSelected(selected?.id===report.id ? null : report);setError("");}}>{report.title}</button><small>{report.filename} · {report.uploader} · {report.date}</small>{selected?.id===report.id && <div className="event-document-content">{report.notes && <p>{report.notes}</p>}<button type="button" disabled={busy} onClick={()=>void download(report)}>{busy ? "Downloading…" : "Download document"}</button></div>}</li>)}</ul>}
    {error && <p role="alert">{error}</p>}
-  </section>
+  </section>}
  </dialog>;
 }

@@ -50,6 +50,9 @@ export function listEvents(organizationId: string, offset: number, signal: Abort
   const params = new URLSearchParams({ limit: String(limit), offset: String(offset), include_archived: String(includeArchived), upcoming: String(upcoming) });
   return request<EventPage>(organizationId, { signal }, `?${params}`);
 }
+export function getEvent(organizationId: string, eventId: string, signal: AbortSignal) {
+  return request<CeoEvent>(organizationId, { signal }, `/${encodeURIComponent(eventId)}`);
+}
 export function createEvent(organizationId: string, event: EventInput) {
   return request<CeoEvent>(organizationId, { method: "POST", body: JSON.stringify(event) });
 }

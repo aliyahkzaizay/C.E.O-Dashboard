@@ -17,6 +17,7 @@ import Members from "./Members";
 import Home from "./Home";
 import Finance from "./Finance";
 import Events from "./Events";
+import EventCheckIn from "./EventCheckIn";
 import type { CeoEvent } from "../lib/events";
 
 type DashboardProps = {
@@ -34,7 +35,7 @@ const invitationAcceptedMessage = "Invitation accepted. Your club is now availab
 export default function Dashboard({ userId, email, fullName, accountCreatedAt, onSignOut, isSigningOut, error, pendingInvitation, onClearInvitation }: DashboardProps) {
   const { appearance, updateAppearance, storageError } = useAppearance(userId);
   const { clubs, isLoading, error: clubsError, retry } = useClubs(userId);
-  const { view, clubId: selectedId, navigate } = useDashboardNavigation();
+  const { view, clubId: selectedId, checkInEventId, navigate } = useDashboardNavigation();
   const [eventToEdit, setEventToEdit] = useState<CeoEvent | null>(null);
   const [memberFormOpen, setMemberFormOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<"account" | "appearance" | "team">("account");
@@ -59,7 +60,7 @@ export default function Dashboard({ userId, email, fullName, accountCreatedAt, o
     return () => window.clearTimeout(timeout);
   }, [message]);
 
-  function show(next: DashboardView, clubId = selectedClub?.organization_id ?? null) { onClearInvitation(); navigate(next as DashboardNavView, clubId); setMessage(""); setMemberFormOpen(false); setEventToEdit(null); setFocusInvitations(false); }
+  function show(next: DashboardView, clubId = selectedClub?.organization_id ?? null, eventId: string | null = null) { onClearInvitation(); navigate(next as DashboardNavView, clubId, eventId); setMessage(""); setMemberFormOpen(false); setEventToEdit(null); setFocusInvitations(false); }
   function joined(id: string) {
     show("home", id);
     setMessage(invitationAcceptedMessage); retry();
@@ -67,7 +68,7 @@ export default function Dashboard({ userId, email, fullName, accountCreatedAt, o
 
   return (
     <DashboardLayout
-      title={activeView === "finance" ? "Finance" : activeView === "members" ? "Members" : activeView === "events" ? "Events" : activeView === "settings" ? "Settings" : activeView === "join" ? "Join a club" : activeView === "create" ? "Create a club" : `Welcome${fullName.trim() ? `, ${fullName.trim().split(/\s+/)[0]}` : ""}`}
+      title={activeView === "finance" ? "Finance" : activeView === "members" ? "Members" : activeView === "events" ? (checkInEventId ? "Event check-in" : "Events") : activeView === "settings" ? "Settings" : activeView === "join" ? "Join a club" : activeView === "create" ? "Create a club" : `Welcome${fullName.trim() ? `, ${fullName.trim().split(/\s+/)[0]}` : ""}`}
       clubSelector={{
         clubs, photoUrl, selectedClubId: selectedClub?.organization_id ?? null,
         onSelectClub: id => show(activeView === "members" || activeView === "settings" || activeView === "events" || activeView === "finance" ? activeView : "home", id),
@@ -92,7 +93,10 @@ export default function Dashboard({ userId, email, fullName, accountCreatedAt, o
       ) : activeView === "members" ? (
         isLoading ? <p role="status">Loading your clubs…</p> : clubsError ? <section className="dashboard-welcome"><p role="alert">{clubsError}</p><button className="club-retry" onClick={retry}>Retry</button></section> : selectedClub ? <Members key={selectedClub.organization_id} club={selectedClub} initiallyAdding={memberFormOpen} /> : <section className="dashboard-welcome"><h2>Select a club to view members</h2><p>Create a club or accept an invitation to get started.</p><div className="welcome-club-actions"><button onClick={() => show("create")}>Create a club</button><button onClick={() => show("join")}>Join a club</button></div></section>
             ) : activeView === "events" ? (
-        isLoading ? <p role="status">Loading your clubs…</p> : clubsError ? <section className="dashboard-welcome"><p role="alert">{clubsError}</p><button className="club-retry" onClick={retry}>Retry</button></section> : selectedClub ? <Events key={selectedClub.organization_id} club={selectedClub} initialEvent={eventToEdit} /> : <section className="dashboard-welcome"><h2>Select a club to view events</h2><p>Create a club or accept an invitation to get started.</p><div className="welcome-club-actions"><button onClick={() => show("create")}>Create a club</button><button onClick={() => show("join")}>Join a club</button></div></section>
+        isLoading ? <p role="status">Loading your clubs…</p> : clubsError ? <section className="dashboard-welcome"><p role="alert">{clubsError}</p><button className="club-retry" onClick={retry}>Retry</button></section> : selectedClub ? (checkInEventId
+          ? <EventCheckIn key={`${selectedClub.organization_id}:${checkInEventId}`} organizationId={selectedClub.organization_id} clubName={selectedClub.organization_name} eventId={checkInEventId} onBack={() => show("events")} />
+          : <Events key={selectedClub.organization_id} club={selectedClub} initialEvent={eventToEdit}
+              onCheckIn={eventId => { show("events", selectedClub.organization_id, eventId); }} />) : <section className="dashboard-welcome"><h2>Select a club to view events</h2><p>Create a club or accept an invitation to get started.</p><div className="welcome-club-actions"><button onClick={() => show("create")}>Create a club</button><button onClick={() => show("join")}>Join a club</button></div></section>
       ) : activeView === "create" ? (
         <CreateClubForm onCancel={() => show("home")} onCreated={(id, photoFailed) => {
           show("home", id);

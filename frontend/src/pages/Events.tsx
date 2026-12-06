@@ -4,7 +4,6 @@ import { eventAction, listEvents } from "../lib/events";
 import type { CeoEvent, EventAction, EventPage } from "../lib/events";
 import EventDetails from "../components/EventDetails";
 import EventForm from "../components/EventForm";
-import CheckInSharePanel from "../components/CheckInSharePanel";
 import "./Events.css";
 
 const PAGE_SIZE = 20;
@@ -14,11 +13,12 @@ type RowActionsProps = {
   disabled: boolean;
   onEdit: () => void;
   onShare: () => void;
+  onAttendance: () => void;
   onAction: (action: EventAction, message: string) => void;
 };
 
 /** Keep secondary actions in a keyboard-accessible, light-dismiss popover. */
-function EventRowActions({ event, disabled, onEdit, onShare, onAction }: RowActionsProps) {
+function EventRowActions({ event, disabled, onEdit, onShare, onAttendance, onAction }: RowActionsProps) {
   const id = useId();
   const popover = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -29,7 +29,6 @@ function EventRowActions({ event, disabled, onEdit, onShare, onAction }: RowActi
     close();
     if (!question || window.confirm(question)) onAction(action, message);
   }
-  if (event.archived_at) return <span className="event-muted">—</span>;
   return <>
     <button ref={trigger} type="button" className="event-more" disabled={disabled}
       popoverTarget={id} aria-label={`Actions for ${event.event_name}`}
@@ -37,10 +36,12 @@ function EventRowActions({ event, disabled, onEdit, onShare, onAction }: RowActi
         const rect = trigger.current?.getBoundingClientRect();
         if (rect && popover.current) {
           popover.current.style.left = `${Math.max(8, Math.min(rect.right - 220, window.innerWidth - 228))}px`;
-          popover.current.style.top = `${Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - 290))}px`;
+          popover.current.style.top = `${Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - (event.archived_at ? 64 : 340)))}px`;
         }
       }}><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
     <div ref={popover} id={id} popover="auto" className="event-action-popover" aria-label={`Actions for ${event.event_name}`}>
+      <button type="button" onClick={() => { close(); onAttendance(); }}>View attendance</button>
+      {!event.archived_at && <>
       <button type="button" onClick={() => { close(); onEdit(); }}>Edit event</button>
       <button type="button" onClick={() => { close(); onShare(); }}>Share check-in link</button>
       {canCheckIn && <button type="button" onClick={() => act(event.check_in_open ? "close-checkin" : "open-checkin", event.check_in_open ? "Check-in closed." : "Check-in opened.")}>{event.check_in_open ? "Close check-in" : "Open check-in"}</button>}
@@ -48,17 +49,18 @@ function EventRowActions({ event, disabled, onEdit, onShare, onAction }: RowActi
       <hr />
       {event.status !== "cancelled" && <button className="event-danger" type="button" onClick={() => act("cancel", "Event cancelled.", `Cancel "${event.event_name}"? Check-in will close.`)}>Cancel event</button>}
       <button className="event-danger" type="button" onClick={() => act("archive", "Event archived.", `Archive "${event.event_name}"? It will leave the current list and can no longer be edited.`)}>Archive event</button>
+      </>}
     </div>
   </>;
 }
 
 /** Display only the selected club's events; parent keys this page by club ID. */
-export default function Events({ club, initialEvent }: { club: Club; initialEvent?: CeoEvent | null }) {
+export default function Events({ club, initialEvent, onCheckIn }: { club: Club; initialEvent?: CeoEvent | null; onCheckIn: (eventId: string) => void }) {
   const [offset, setOffset] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [showArchived, setShowArchived] = useState(false);
   const [result, setResult] = useState<{ key: string; data?: EventPage; error?: string } | null>(null);
-  const [viewing, setViewing] = useState<CeoEvent | null>(null);
+  const [viewing, setViewing] = useState<{ event: CeoEvent; attendanceOnly?: boolean } | null>(null);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<CeoEvent | null>(() => initialEvent?.organization_id === club.organization_id && !initialEvent.archived_at ? initialEvent : null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -66,8 +68,6 @@ export default function Events({ club, initialEvent }: { club: Club; initialEven
   const [actionError, setActionError] = useState("");
   const actionInFlight = useRef(false);
   const addButton = useRef<HTMLButtonElement>(null);
-  const [sharing, setSharing] = useState<CeoEvent | null>(null);
-  const shareRef = useRef<HTMLElement>(null);
 
   const key = JSON.stringify([offset, attempt, showArchived]);
   const current = result?.key === key ? result : null;
@@ -95,32 +95,6 @@ export default function Events({ club, initialEvent }: { club: Club; initialEven
 
   function closeForm() { setAdding(false); setEditing(null); addButton.current?.focus(); }
 
-  // Prefer the freshest copy from the list so cancel/finalize/archive done elsewhere shows up.
-const sharedEvent = sharing ? (data?.items.find(e => e.event_id === sharing.event_id) ?? sharing) : null;
-const sharingId = sharing?.event_id ?? null;
-useEffect(() => {
-  if (!sharingId) return;
-  shareRef.current?.focus();
-  shareRef.current?.scrollIntoView?.({ block: "nearest" });
-}, [sharingId]);
-
-/** Open/close check-in. The panel changes only after the backend confirms; failures reject to the panel. */
-async function setSharedCheckIn(open: boolean) {
-  if (!sharing || actionInFlight.current) return;
-  actionInFlight.current = true;
-  setBusyId(sharing.event_id);
-  setActionError("");
-  try {
-    const settings = await eventAction(club.organization_id, sharing.event_id, open ? "open-checkin" : "close-checkin");
-    setSharing(prev => prev && prev.event_id === settings.event_id ? { ...prev, ...settings } : prev);
-    setNotice(open ? "Check-in opened." : "Check-in closed.");
-    setAttempt(n => n + 1);
-  } finally {
-    actionInFlight.current = false;
-    setBusyId(null);
-  }
-}
-
   async function run(event: CeoEvent, action: EventAction, message: string) {
     if (actionInFlight.current) return;
     actionInFlight.current = true;
@@ -128,6 +102,10 @@ async function setSharedCheckIn(open: boolean) {
     setActionError("");
     try {
       await eventAction(club.organization_id, event.event_id, action);
+      if (action === "open-checkin") {
+        onCheckIn(event.event_id);
+        return;
+      }
       setNotice(message);
       setAttempt(n => n + 1);
     } catch (err) {
@@ -146,7 +124,7 @@ async function setSharedCheckIn(open: boolean) {
   }
 
   return <div className="events-page">
-    {viewing && <EventDetails key={viewing.event_id} event={data?.items.find(item=>item.event_id===viewing.event_id) ?? viewing} organizationId={club.organization_id} onClose={()=>setViewing(null)} />}
+    {viewing && <EventDetails key={viewing.event.event_id} event={data?.items.find(item=>item.event_id===viewing.event.event_id) ?? viewing.event} attendanceOnly={viewing.attendanceOnly} organizationId={club.organization_id} onClose={()=>setViewing(null)} />}
     <section className="events-card" aria-labelledby="events-heading">
       <div className="events-heading">
         <div><h2 id="events-heading">Club events</h2><p>{club.organization_name}</p></div>
@@ -159,18 +137,6 @@ async function setSharedCheckIn(open: boolean) {
       {(adding || editing) && <EventForm key={editing?.event_id ?? "new"} event={editing ?? undefined} organizationId={club.organization_id} onCancel={closeForm} onSaved={() => { const wasEditing = !!editing; closeForm(); setAttempt(n => n + 1); setNotice(wasEditing ? "Event updated." : "Event added."); }} />}
       {notice && <p className="event-notice event-success" role="status">{notice}</p>}
       {actionError && <p className="event-notice event-error" role="alert">{actionError}</p>}
-      {sharedEvent && !sharedEvent.archived_at && <section ref={shareRef} tabIndex={-1} className="event-share" aria-label={`Share check-in for ${sharedEvent.event_name}`}>
-        <CheckInSharePanel
-          token={sharedEvent.check_in_token}
-          eventName={sharedEvent.event_name}
-          isOpen={sharedEvent.check_in_open}
-          canToggle={sharedEvent.status !== "cancelled" && !sharedEvent.attendance_finalized_at}
-          disabledReason={sharedEvent.status === "cancelled" ? "This event was cancelled, so check-in can't be opened." : "Attendance is finalized, so check-in can't be reopened."}
-          onSetOpen={setSharedCheckIn}
-        />
-        <button type="button" className="event-share-done" onClick={() => setSharing(null)}>Done</button>
-      </section>}
-
       <div aria-busy={loading}>
         {loading ? <p className="event-empty" role="status">Loading events…</p>
           : current?.error ? <div className="event-empty"><p role="alert">{current.error}</p><button type="button" onClick={() => setAttempt(n => n + 1)}>Retry</button></div>
@@ -181,13 +147,14 @@ async function setSharedCheckIn(open: boolean) {
                 <thead><tr><th scope="col">Event</th><th scope="col">Date &amp; time</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col" className="event-actions-cell"><span className="events-sr-only">Actions</span></th></tr></thead>
                 <tbody>{data.items.map(e => {
                   return <tr key={e.event_id}>
-                    <td className="event-name"><button type="button" className="event-title-link" onClick={()=>setViewing(e)}>{e.event_name}</button></td>
+                    <td className="event-name"><button type="button" className="event-title-link" onClick={()=>setViewing({ event: e })}>{e.event_name}</button></td>
                     <td className="event-date"><time dateTime={e.starts_at}>{new Date(e.starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}<small>{new Date(e.starts_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" })}</small></time></td>
                     <td>{e.event_type ?? "—"}</td>
                     <td><span className={`event-badge ${e.archived_at ? "archived" : e.status === "cancelled" ? "cancelled" : e.attendance_finalized_at ? "finalized" : e.check_in_open ? "open" : "scheduled"}`}>{statusLabel(e)}</span></td>
                     <td className="event-actions-cell"><EventRowActions event={e} disabled={!!busyId || adding || !!editing}
                       onEdit={() => { setAdding(false); setEditing(e); setNotice(""); }}
-                      onShare={() => { setAdding(false); setEditing(null); setNotice(""); setSharing(e); }}
+                      onShare={() => onCheckIn(e.event_id)}
+                      onAttendance={() => setViewing({ event: e, attendanceOnly: true })}
                       onAction={(action, message) => { void run(e, action, message); }} /></td>
                   </tr>;
                 })}</tbody>
