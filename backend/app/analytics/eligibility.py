@@ -3,7 +3,7 @@ from app.analytics.periods import DEFAULT_TIMEZONE, ReportingPeriod, in_period, 
 
 
 def is_countable_event(event: EventRecord) -> bool:
-    return event.completed and event.finalized and not event.cancelled
+    return event.completed and not event.cancelled
 
 
 def club_events(organization_id: str, events: list[EventRecord]) -> list[EventRecord]:

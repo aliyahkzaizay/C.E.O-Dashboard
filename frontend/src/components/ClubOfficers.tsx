@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { getSupabase } from "../lib/supabase";
 
@@ -9,12 +9,29 @@ type Officer = {
   access_role: "owner" | "admin";
 };
 
-function OfficerRow({ officer, organizationId, canEdit, accessActions }: { officer: Officer; organizationId: string; canEdit: boolean; accessActions?: React.ReactNode }) {
+type AccessAction = "transfer" | "remove";
+
+function OfficerRow({ officer, organizationId, canEdit, changing, onAccessChange }: {
+  officer: Officer;
+  organizationId: string;
+  canEdit: boolean;
+  changing: boolean;
+  onAccessChange: (action: AccessAction) => void;
+}) {
+  const menuId = useId();
+  const menu = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [role, setRole] = useState(officer.club_role);
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const name = officer.full_name || "Name unavailable";
+
+  function chooseAccess(action: AccessAction) {
+    menu.current?.hidePopover();
+    trigger.current?.focus();
+    onAccessChange(action);
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,7 +62,28 @@ function OfficerRow({ officer, organizationId, canEdit, accessActions }: { offic
         <span>{role || (officer.access_role === "owner" ? "Owner" : "Officer")}</span>
       </div>
       {canEdit && (draft === null ? (
-        <button type="button" aria-label={`Edit club role for ${name}`} onClick={() => setDraft(role ?? "")}>Edit role</button>
+        <>
+          <button ref={trigger} type="button" className="club-officer-more" popoverTarget={menuId}
+            aria-label={`Actions for ${name}`} disabled={changing} onClick={event => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              if (!menu.current) return;
+              const height = officer.access_role === "admin" ? 130 : 52;
+              menu.current.style.left = `${Math.max(8, Math.min(rect.right - 190, window.innerWidth - 198))}px`;
+              menu.current.style.top = `${rect.bottom + height + 14 <= window.innerHeight
+                ? rect.bottom + 6 : Math.max(8, rect.top - height - 6)}px`;
+            }}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+              <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+            </svg>
+          </button>
+          <div ref={menu} id={menuId} popover="auto" className="club-officer-menu" aria-label={`Actions for ${name}`}>
+            <button type="button" onClick={() => { menu.current?.hidePopover(); setDraft(role ?? ""); }}>Edit role</button>
+            {officer.access_role === "admin" && <>
+              <button type="button" disabled={changing} onClick={() => chooseAccess("transfer")}>Transfer ownership</button>
+              <button type="button" className="club-officer-danger" disabled={changing} onClick={() => chooseAccess("remove")}>Remove access</button>
+            </>}
+          </div>
+        </>
       ) : (
         <form className="club-role-form" onSubmit={save} aria-busy={saving}>
           <input autoFocus aria-label={`Club role for ${name}`} placeholder="e.g. Treasurer"
@@ -55,7 +93,6 @@ function OfficerRow({ officer, organizationId, canEdit, accessActions }: { offic
           {error && <p role="alert">{error}</p>}
         </form>
       ))}
-      {accessActions}
     </li>
   );
 }
@@ -88,7 +125,7 @@ export default function ClubOfficers({ organizationId, canEdit, onTransfer }: {
   const [changing, setChanging] = useState(false);
   const [accessError, setAccessError] = useState("");
 
-  async function changeAccess(officer: Officer, action: "transfer" | "remove") {
+  async function changeAccess(officer: Officer, action: AccessAction) {
     if (!canEdit || changing) return;
     const name = officer.full_name || "this officer";
     if (!window.confirm(action === "transfer"
@@ -124,12 +161,7 @@ export default function ClubOfficers({ organizationId, canEdit, onTransfer }: {
         <ul className="account-clubs">
           {current.officers.map(officer => (
             <OfficerRow key={officer.user_id} officer={officer} organizationId={organizationId} canEdit={canEdit}
-              accessActions={canEdit && officer.access_role === "admin" && (
-                <div className="club-role-form">
-                  <button type="button" disabled={changing} onClick={() => void changeAccess(officer, "transfer")}>Transfer ownership</button>
-                  <button type="button" disabled={changing} onClick={() => void changeAccess(officer, "remove")}>Remove access</button>
-                </div>
-              )} />
+              changing={changing} onAccessChange={action => void changeAccess(officer, action)} />
           ))}
         </ul>
       ) : <p>No officers to display.</p>}

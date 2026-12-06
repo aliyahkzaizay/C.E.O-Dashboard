@@ -56,7 +56,7 @@ def test_ties_are_broken_by_date_then_id():
     assert [r.event_id for r in ranking] == ["e0", "e1", "e2"]
 
 
-def test_cancelled_and_unfinalized_events_are_not_ranked():
+def test_unfinalized_events_are_ranked_and_cancelled_events_are_excluded():
     events = [
         event("e1", 9, 5),
         event("e2", 9, 6, cancelled=True),
@@ -64,10 +64,10 @@ def test_cancelled_and_unfinalized_events_are_not_ranked():
     ]
     attendance = [present(e.id, "m1") for e in events]
     ranking = event_popularity(ORG, members(1), events, attendance, PERIOD)
-    assert [r.event_id for r in ranking] == ["e1"]
+    assert [r.event_id for r in ranking] == ["e1", "e3"]
 
 
-def test_zero_attendance_finalized_event_is_listed():
+def test_zero_attendance_event_is_listed():
     ranking = event_popularity(ORG, members(1), [event("e1", 9, 5)], [], PERIOD)
     assert [(r.event_id, r.attendees) for r in ranking] == [("e1", 0)]
 
@@ -84,7 +84,7 @@ def test_other_club_events_are_not_ranked():
     assert event_popularity(ORG, members(1), events, [present("e1", "m1")], PERIOD) == []
 
 
-def test_monthly_average_divides_by_finalized_events():
+def test_monthly_average_divides_by_eligible_events():
     events = [event("e1", 9, 5), event("e2", 9, 12)]
     attendance = [present("e1", "m1"), present("e1", "m2"), present("e1", "m3"), present("e2", "m1")]
     result = monthly_averages(ORG, members(3), events, attendance, PERIOD)

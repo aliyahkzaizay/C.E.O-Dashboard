@@ -1,8 +1,10 @@
+import { useEventClock } from "../hooks/useEventClock";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Club } from "../hooks/useClubs";
-import { eventAction, listEvents } from "../lib/events";
-import type { CeoEvent, EventAction, EventPage } from "../lib/events";
-import EventDetails from "../components/EventDetails";
+import { deleteEvent, eventAction, eventDateStatus, listEvents } from "../lib/events";
+import type { CeoEvent, EventPage } from "../lib/events";
+import EventAttendanceChart from "../components/EventAttendanceChart";
+import EventDetails, { type EventDetailsEvent } from "../components/EventDetails";
 import EventForm from "../components/EventForm";
 import "./Events.css";
 
@@ -12,23 +14,27 @@ type RowActionsProps = {
   event: CeoEvent;
   disabled: boolean;
   onEdit: () => void;
-  onShare: () => void;
+  onCheckIn: () => void;
   onAttendance: () => void;
-  onAction: (action: EventAction, message: string) => void;
+  onArchive: () => void;
+  onDelete: () => void;
 };
 
 /** Keep secondary actions in a keyboard-accessible, light-dismiss popover. */
-function EventRowActions({ event, disabled, onEdit, onShare, onAttendance, onAction }: RowActionsProps) {
+function EventRowActions({ event, disabled, onEdit, onCheckIn, onAttendance, onArchive, onDelete }: RowActionsProps) {
   const id = useId();
   const popover = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const canCheckIn = event.status !== "cancelled" && !event.attendance_finalized_at;
-
   function close() { popover.current?.hidePopover(); trigger.current?.focus(); }
-  function act(action: EventAction, message: string, question?: string) {
+  function archiveEvent() {
     close();
-    if (!question || window.confirm(question)) onAction(action, message);
+    if (window.confirm(`Archive "${event.event_name}"? This closes check-in. Its attendance remains available under Show archived.`)) onArchive();
   }
+  function confirmDelete() {
+    close();
+    if (window.confirm(`Permanently delete "${event.event_name}"? This cannot be undone.`)) onDelete();
+  }
+  const canDelete = !event.check_in_open && !event.attendance_finalized_at;
   return <>
     <button ref={trigger} type="button" className="event-more" disabled={disabled}
       popoverTarget={id} aria-label={`Actions for ${event.event_name}`}
@@ -36,31 +42,37 @@ function EventRowActions({ event, disabled, onEdit, onShare, onAttendance, onAct
         const rect = trigger.current?.getBoundingClientRect();
         if (rect && popover.current) {
           popover.current.style.left = `${Math.max(8, Math.min(rect.right - 220, window.innerWidth - 228))}px`;
-          popover.current.style.top = `${Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - (event.archived_at ? 64 : 340)))}px`;
+          popover.current.style.top = `${Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - (event.archived_at ? 110 : 260)))}px`;
         }
       }}><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
     <div ref={popover} id={id} popover="auto" className="event-action-popover" aria-label={`Actions for ${event.event_name}`}>
+      {!event.archived_at && <>
+        <button type="button" onClick={() => { close(); onEdit(); }}>Edit event</button>
+        {event.status !== "cancelled" && !event.attendance_finalized_at && (
+          <button type="button" onClick={() => { close(); onCheckIn(); }}>Manage check-in</button>
+        )}
+      </>}
       <button type="button" onClick={() => { close(); onAttendance(); }}>View attendance</button>
       {!event.archived_at && <>
-      <button type="button" onClick={() => { close(); onEdit(); }}>Edit event</button>
-      <button type="button" onClick={() => { close(); onShare(); }}>Share check-in link</button>
-      {canCheckIn && <button type="button" onClick={() => act(event.check_in_open ? "close-checkin" : "open-checkin", event.check_in_open ? "Check-in closed." : "Check-in opened.")}>{event.check_in_open ? "Close check-in" : "Open check-in"}</button>}
-      {canCheckIn && !event.check_in_open && <button type="button" onClick={() => act("finalize-attendance", "Attendance finalized.", `Finalize attendance for "${event.event_name}"? Check-in cannot be reopened with the current controls.`)}>Finalize attendance</button>}
-      <hr />
-      {event.status !== "cancelled" && <button className="event-danger" type="button" onClick={() => act("cancel", "Event cancelled.", `Cancel "${event.event_name}"? Check-in will close.`)}>Cancel event</button>}
-      <button className="event-danger" type="button" onClick={() => act("archive", "Event archived.", `Archive "${event.event_name}"? It will leave the current list and can no longer be edited.`)}>Archive event</button>
+        <hr />
+        <button className="event-danger" type="button" onClick={archiveEvent}>Archive event</button>
       </>}
+      {canDelete && <button className="event-danger" type="button" onClick={confirmDelete}>Delete event</button>}
     </div>
   </>;
 }
 
 /** Display only the selected club's events; parent keys this page by club ID. */
-export default function Events({ club, initialEvent, onCheckIn }: { club: Club; initialEvent?: CeoEvent | null; onCheckIn: (eventId: string) => void }) {
+export default function Events({ club, initialEvent, onCheckIn }: {
+  club: Club;
+  initialEvent?: CeoEvent | null;
+  onCheckIn: (eventId: string) => void;
+}) {
   const [offset, setOffset] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [showArchived, setShowArchived] = useState(false);
   const [result, setResult] = useState<{ key: string; data?: EventPage; error?: string } | null>(null);
-  const [viewing, setViewing] = useState<{ event: CeoEvent; attendanceOnly?: boolean } | null>(null);
+  const [viewing, setViewing] = useState<{ event: EventDetailsEvent; attendanceOnly?: boolean } | null>(null);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<CeoEvent | null>(() => initialEvent?.organization_id === club.organization_id && !initialEvent.archived_at ? initialEvent : null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -95,18 +107,15 @@ export default function Events({ club, initialEvent, onCheckIn }: { club: Club; 
 
   function closeForm() { setAdding(false); setEditing(null); addButton.current?.focus(); }
 
-  async function run(event: CeoEvent, action: EventAction, message: string) {
+  async function removeEvent(event: CeoEvent, permanent: boolean) {
     if (actionInFlight.current) return;
     actionInFlight.current = true;
     setBusyId(event.event_id);
     setActionError("");
     try {
-      await eventAction(club.organization_id, event.event_id, action);
-      if (action === "open-checkin") {
-        onCheckIn(event.event_id);
-        return;
-      }
-      setNotice(message);
+      if (permanent) await deleteEvent(club.organization_id, event.event_id);
+      else await eventAction(club.organization_id, event.event_id, "archive");
+      setNotice(permanent ? "Event deleted." : "Event archived.");
       setAttempt(n => n + 1);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Action failed.");
@@ -116,15 +125,12 @@ export default function Events({ club, initialEvent, onCheckIn }: { club: Club; 
     }
   }
 
-  function statusLabel(e: CeoEvent) {
-    if (e.archived_at) return "Archived";
-    if (e.status === "cancelled") return "Cancelled";
-    if (e.attendance_finalized_at) return "Attendance finalized";
-    return e.check_in_open ? "Check-in open" : "Scheduled";
-  }
+  const now = useEventClock();
 
   return <div className="events-page">
     {viewing && <EventDetails key={viewing.event.event_id} event={data?.items.find(item=>item.event_id===viewing.event.event_id) ?? viewing.event} attendanceOnly={viewing.attendanceOnly} organizationId={club.organization_id} onClose={()=>setViewing(null)} />}
+    <EventAttendanceChart clubId={club.organization_id} revision={attempt}
+      onAttendance={event => setViewing({ event, attendanceOnly: true })} />
     <section className="events-card" aria-labelledby="events-heading">
       <div className="events-heading">
         <div><h2 id="events-heading">Club events</h2><p>{club.organization_name}</p></div>
@@ -146,16 +152,21 @@ export default function Events({ club, initialEvent, onCheckIn }: { club: Club; 
               <table>
                 <thead><tr><th scope="col">Event</th><th scope="col">Date &amp; time</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col" className="event-actions-cell"><span className="events-sr-only">Actions</span></th></tr></thead>
                 <tbody>{data.items.map(e => {
+                  const status = eventDateStatus(e, now);
                   return <tr key={e.event_id}>
                     <td className="event-name"><button type="button" className="event-title-link" onClick={()=>setViewing({ event: e })}>{e.event_name}</button></td>
                     <td className="event-date"><time dateTime={e.starts_at}>{new Date(e.starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}<small>{new Date(e.starts_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" })}</small></time></td>
                     <td>{e.event_type ?? "—"}</td>
-                    <td><span className={`event-badge ${e.archived_at ? "archived" : e.status === "cancelled" ? "cancelled" : e.attendance_finalized_at ? "finalized" : e.check_in_open ? "open" : "scheduled"}`}>{statusLabel(e)}</span></td>
+                    <td><div className="event-status-badges">
+                      <span className={`event-badge ${status.toLowerCase()}`}>{status}</span>
+                      {e.check_in_open && <span className="event-badge open">Check-in open</span>}
+                    </div></td>
                     <td className="event-actions-cell"><EventRowActions event={e} disabled={!!busyId || adding || !!editing}
                       onEdit={() => { setAdding(false); setEditing(e); setNotice(""); }}
-                      onShare={() => onCheckIn(e.event_id)}
+                      onCheckIn={() => onCheckIn(e.event_id)}
                       onAttendance={() => setViewing({ event: e, attendanceOnly: true })}
-                      onAction={(action, message) => { void run(e, action, message); }} /></td>
+                      onArchive={() => { void removeEvent(e, false); }}
+                      onDelete={() => { void removeEvent(e, true); }} /></td>
                   </tr>;
                 })}</tbody>
               </table>

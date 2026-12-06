@@ -107,7 +107,7 @@ def test_missing_join_date_counts_all_events_in_period():
     assert member_engagement(member("m1"), four_events(), [], PERIOD, 50).eligible_events == 4
 
 
-def test_cancelled_incomplete_and_unfinalized_events_are_ignored():
+def test_unfinalized_events_count_but_cancelled_and_incomplete_events_do_not():
     events = [
         event("e1", 9, 10),
         event("e2", 9, 11, cancelled=True),
@@ -116,8 +116,8 @@ def test_cancelled_incomplete_and_unfinalized_events_are_ignored():
     ]
     attendance = [present(e.id, "m1") for e in events]
     result = member_engagement(member("m1"), events, attendance, PERIOD, 50)
-    assert result.eligible_events == 1
-    assert result.attended_events == 1
+    assert result.eligible_events == 2
+    assert result.attended_events == 2
 
 
 def test_voided_attendance_does_not_count():

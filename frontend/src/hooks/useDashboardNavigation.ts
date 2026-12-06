@@ -8,7 +8,11 @@ function readNavigation(): { view: DashboardView; clubId: string | null; checkIn
   const params = new URLSearchParams(window.location.search);
   const candidate = params.get("view") as DashboardView | null;
   const view = candidate && views.includes(candidate) ? candidate : "home";
-  return { view, clubId: params.get("club") || null, checkInEventId: view === "events" ? params.get("checkIn") || null : null };
+  return {
+    view,
+    clubId: params.get("club") || null,
+    checkInEventId: view === "events" ? params.get("checkIn") || null : null,
+  };
 }
 
 /** Preserve navigation in the URL while leaving invitation/auth fragments untouched. */
@@ -27,6 +31,7 @@ export function useDashboardNavigation() {
     else url.searchParams.delete("club");
     if (view === "events" && checkInEventId) url.searchParams.set("checkIn", checkInEventId);
     else url.searchParams.delete("checkIn");
+    url.searchParams.delete("tab");
     if (url.href !== window.location.href) window.history.pushState(null, "", url);
     setNavigation({ view, clubId, checkInEventId });
   }

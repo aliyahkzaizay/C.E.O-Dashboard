@@ -33,8 +33,6 @@
 .member-placeholder { text-align: center; }
 .member-placeholder p { margin-top: 20px; }
 .member-placeholder small { display: block; margin-top: 6px; font-size: 12px; }
-.placeholder-ring { width: 110px; height: 110px; border: 17px solid var(--ceo-raised); border-radius: 50%; margin: 28px auto 0; }
-.member-attendance { min-height: 200px; text-align: left; }
 .member-form { padding: 20px; background: var(--ceo-raised); border: 1px solid var(--ceo-border); border-radius: 10px; margin-bottom: 24px; }
 .member-form h3 { font-weight: 650; font-size: 18px; }
 .member-form > p { font-size: 13px; margin: 8px 0 16px; }
@@ -45,7 +43,7 @@
 .member-form input:focus-visible, .member-form select:focus-visible, .member-table-scroll:focus-visible { outline: 3px solid var(--ceo-focus); outline-offset: 2px; }
 .member-actions { display: flex; gap: 12px; margin-top: 20px; }
 .members-page .member-success { color: var(--ceo-success); background: var(--ceo-success-bg); padding: 12px; border-radius: 8px; margin-bottom: 16px; }
-@media (max-width: 1100px) { .members-grid { grid-template-columns: 1fr; } .member-insights { grid-template-columns: repeat(2, minmax(0, 1fr)); } .member-attendance { grid-row: 2; } }
+@media (max-width: 1100px) { .members-grid { grid-template-columns: 1fr; } .member-insights { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .member-metrics, .member-insights, .member-form fieldset { grid-template-columns: 1fr; } .member-card { padding: 18px; } .member-pagination > div { width: 100%; justify-content: space-between; } }
 
 /* Reserve the spreadsheet-import entry point until its workflow is connected. */
@@ -88,3 +86,25 @@
 /* Names are the entry point to a member profile; keep them visually light. */
 .members-page button.member-name-link { padding: 2px 0; min-height: 32px; border: 0; background: transparent; color: var(--ceo-accent-text); font-weight: 600; text-align: left; overflow-wrap: anywhere; }
 .members-page button.member-name-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.member-badge.engagement-active { background: var(--ceo-success-bg); color: var(--ceo-success); }
+.member-badge.engagement-inactive { background: var(--ceo-raised); color: var(--ceo-muted); }
+
+.member-engagement-card h2 { margin: 0 0 6px; }
+.member-engagement-card p, .member-engagement-ranking small { color: var(--ceo-muted); font-size: 13px; }
+.member-engagement-bar { display: flex; width: 100%; height: 9px; margin: 14px 0; overflow: hidden; border-radius: 8px; }
+.member-engagement-active { background: var(--ceo-success); }
+.member-engagement-inactive { background: var(--ceo-accent); }
+.member-engagement-pending { background: var(--ceo-muted); }
+.member-engagement-counts, .member-engagement-ranking { margin: 0; padding: 0; }
+.member-engagement-counts div, .member-engagement-ranking li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-block: 6px; }
+.member-engagement-counts dt { display: flex; align-items: center; gap: 7px; }
+.member-engagement-counts dt span { width: 8px; height: 8px; border-radius: 50%; }
+.member-engagement-counts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.member-engagement-ranking { list-style: none; }
+.member-engagement-ranking li + li { border-top: 1px solid var(--ceo-border); }
+.member-engagement-ranking small { display: block; }
+
+.member-engagement-settings { border-top: 1px solid var(--ceo-border); padding-top: 10px; margin-top: 12px; }
+.member-engagement-settings summary { color: var(--ceo-accent-text); font-size: 13px; cursor: pointer; }
+.member-engagement-settings > section { margin-top: 10px; }

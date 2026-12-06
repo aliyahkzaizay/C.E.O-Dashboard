@@ -3,7 +3,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from pydantic import BaseModel
-from app.routers import check_ins, events
+from app.routers import attendance_analytics, check_ins, events
 from app.routers.finance import router as finance_router
 
 from app.routers.invitations import router as invitations_router
@@ -17,6 +17,7 @@ app.include_router(invitations_router)
 app.include_router(members_router)
 app.include_router(events.router)
 app.include_router(check_ins.router)
+app.include_router(attendance_analytics.router)
 app.include_router(finance_router)
 app.include_router(member_imports_router)
 

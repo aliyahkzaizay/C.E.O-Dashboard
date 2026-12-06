@@ -44,7 +44,7 @@ def upstream(monkeypatch):
             return httpx.Response(state["status"], json={"message": "private details"})
         if request.method == "POST":
             payload = json.loads(request.content)
-            assert set(payload) <= {"organization_id", "event_name", "starts_at", "event_type", "description", "check_in_token"}
+            assert set(payload) <= {"organization_id", "event_name", "starts_at", "event_type", "description", "check_in_token", "location"}
             assert payload["organization_id"] == ORG
             state["row"].update(payload)
         else:
@@ -81,9 +81,19 @@ def test_create_and_read_saved_event(upstream, role):
     assert call(path=URL).json() == created.json()
 
 
+
+def test_event_location_can_be_created_and_edited(upstream):
+    created = call("POST", json={**BODY, "location": " Engineering Hall "})
+    assert created.status_code == 201
+    assert created.json()["location"] == "Engineering Hall"
+    edited = call("PATCH", URL, json={"location": "Room B-201"})
+    assert edited.status_code == 200
+    assert edited.json()["location"] == "Room B-201"
+
+
 @pytest.mark.parametrize("method,path,payload", [
     ("GET", "/api/events", None), ("GET", "/api/events?upcoming=true", None), ("POST", "/api/events", BODY), ("GET", URL, None),
-    ("PATCH", URL, {"event_name": "Changed"}),
+    ("PATCH", URL, {"event_name": "Changed"}), ("DELETE", URL, None),
     *[("POST", URL + "/" + action, None) for action in
       ["open-checkin", "close-checkin", "cancel", "archive", "finalize-attendance"]],
 ])
@@ -213,3 +223,19 @@ def test_upcoming_filters_before_pagination(upstream, include_archived):
     assert params["limit"] == "3"
     assert params["starts_at"].startswith("gte.")
     assert before <= datetime.fromisoformat(params["starts_at"][4:]) <= after
+
+
+
+def test_delete_event_filters_by_club_and_unfinalized_closed_state(upstream):
+    response = call("DELETE", URL)
+    assert response.status_code == 204
+    request = upstream["requests"][-1]
+    assert request.url.params["check_in_open"] == "eq.false"
+    assert request.url.params["attendance_finalized_at"] == "is.null"
+
+
+def test_delete_event_preserves_linked_records(upstream):
+    upstream["status"] = 409
+    response = call("DELETE", URL)
+    assert response.status_code == 409
+    assert "Archive it" in response.json()["detail"]

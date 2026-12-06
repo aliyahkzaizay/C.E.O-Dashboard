@@ -97,7 +97,6 @@ function CheckInForm({ token }: { token: string }) {
           <section className="checkin-status checkin-status--accepted" role="status">
             <div className="checkin-status-icon" aria-hidden="true">✓</div>
             <h1 className="checkin-title">{result.message}</h1>
-            <p className="checkin-text">Check that you used the email or member ID your club has on file.</p>
             <p className="checkin-eyebrow">{load.info.display_name}</p>
           </section>
         )}

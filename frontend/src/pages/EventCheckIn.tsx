@@ -1,7 +1,7 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import EventAttendance from "../components/EventAttendance";
 import CheckInSharePanel from "../components/CheckInSharePanel";
-import { eventAction, getEvent, type CeoEvent } from "../lib/events";
+import { eventAction, getEvent, type CeoEvent, type EventAction } from "../lib/events";
 import "./Events.css";
 
 export default function EventCheckIn({ organizationId, clubName, eventId, onBack }: {
@@ -14,6 +14,7 @@ export default function EventCheckIn({ organizationId, clubName, eventId, onBack
   const [showAttendance, setShowAttendance] = useState(false);
   const [event, setEvent] = useState<CeoEvent>();
   const [error, setError] = useState("");
+  const inFlight = useRef(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -26,9 +27,15 @@ export default function EventCheckIn({ organizationId, clubName, eventId, onBack
     return () => controller.abort();
   }, [organizationId, eventId, attempt]);
 
-  async function setOpen(open: boolean) {
-    const settings = await eventAction(organizationId, eventId, open ? "open-checkin" : "close-checkin");
-    setEvent(current => current ? { ...current, ...settings } : current);
+  async function saveAction(action: EventAction) {
+    if (inFlight.current) throw new Error("A check-in change is already in progress.");
+    inFlight.current = true;
+    try {
+      const settings = await eventAction(organizationId, eventId, action);
+      setEvent(current => current ? { ...current, ...settings } : current);
+    } finally {
+      inFlight.current = false;
+    }
   }
 
   return (
@@ -59,8 +66,8 @@ export default function EventCheckIn({ organizationId, clubName, eventId, onBack
             }
             isOpen={event.check_in_open}
             canToggle={event.status !== "cancelled" && !event.attendance_finalized_at}
-            disabledReason={event.status === "cancelled" ? "This event was cancelled." : "Attendance is finalized."}
-            onSetOpen={setOpen}
+            disabledReason={event.status === "cancelled" ? "This event was cancelled." : event.attendance_finalized_at ? "Attendance is finalized." : undefined}
+            onSetOpen={open => saveAction(open ? "open-checkin" : "close-checkin")}
           />
         </>}
     </section>

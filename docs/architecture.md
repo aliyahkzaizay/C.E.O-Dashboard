@@ -46,7 +46,7 @@ The root README reflects this architecture. The earlier Netlify configuration ha
 5. A unique match creates confirmed attendance. Unknown valid identifiers create submissions for review; ambiguous matches are never guessed. Invalid input gets validation feedback.
 6. Officers can link an unmatched submission to an existing member, create a member and record attendance, or ignore it. Creating a member and recording attendance must be safe to retry.
 7. Closing/reopening check-in preserves the link and QR. Closed forms show “Check-in is currently closed”; an already-open browser page cannot bypass the backend check.
-8. Officers finalize attendance after review for inclusion in engagement metrics. Closing check-in and finalizing attendance are different actions.
+8. Saved attendance contributes to engagement metrics once the event reaches its scheduled start time. Officers can close and reopen check-in.
 
 Database uniqueness must prevent multiple attendance records for the same member/event, including simultaneous requests. Basic spam protection should combine generous shared-network limits with per-client controls and bot detection; a browser identifier alone is bypassable. Concrete thresholds and whether a CAPTCHA is needed remain implementation decisions. Do not use one submission per IP: campus users can share an address. Test legitimate bursts and repeated requests. Limit retained submission data and decide its retention period before real use.
 
@@ -71,11 +71,11 @@ A roster member does not require a login. One person may have separate roster re
 ## Engagement metrics
 
 - Active member: `events attended / eligible events × 100 >= organization threshold` over the organization’s configured reporting period. No fixed threshold is assumed; the earlier 50% value was an example.
-- Eligible events: completed, non-cancelled, attendance-finalized events in the reporting period after the member joined. Apply the same denominator rules throughout the app.
+- Eligible events: non-cancelled events that have reached their scheduled start time in the reporting period after the member joined. Apply the same denominator rules throughout the app.
 - Zero eligible events: show “Not enough data” rather than inactive.
 - Membership status (for example, archived/alumni) is stored separately from calculated engagement status. Decide which membership statuses are included in dashboard totals before implementation.
 - Most popular events: rank by distinct confirmed attendees.
-- Monthly attendance: total distinct-per-event attendee counts divided by the number of eligible events that month. Include finalized events with zero attendance; show “No events” if there are none. Label “Average attendees per event.”
+- Monthly attendance: total distinct-per-event attendee counts divided by the number of eligible events that month. Include eligible events with zero attendance; show “No events” if there are none. Label “Average attendees per event.”
 - A person at multiple events counts once at each event. Individual history is derived from confirmed attendance.
 - Use an agreed organization reporting timezone for month boundaries and event dates; exact timezone and period-boundary handling remain to be specified.
 
@@ -103,7 +103,7 @@ These are proposed backlog items, not Jira issues already created. Review existi
 | Add officer controls and unmatched review | Unauthorized actions denied; closed check-in rejected server-side; link/create/ignore actions work safely. |
 | Verify duplicates and abuse controls | Concurrent duplicates produce one attendance record; cross-organization links fail; campus-network bursts work; submission limits tested. |
 | Implement basic finance | Opening balance, entries, period totals, optional event links, and void history verified with exact amounts. |
-| Implement engagement metrics | Configurable period/threshold; zero-event and zero-attendance cases; finalized-event filtering; monthly averages and ranking verified. |
+| Implement engagement metrics | Configurable period/threshold; zero-event and zero-attendance cases; past-event filtering; monthly averages and ranking verified. |
 | Prepare Vercel deployment later | After local integration, configure frontend/Python deployment and verify auth, API, check-in, QR links, and finance on deployed URLs. |
 
 Time estimates have not been validated. Prioritize a small working local flow; do not treat rough conversational estimates as sprint commitments.
