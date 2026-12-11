@@ -26,8 +26,8 @@ function BudgetBreakdown({ budget, expenses }: { budget: Budget; expenses: Budge
       )}</div>
       <div className="finance-table-wrap">
         <table>
-          <caption>Allocation breakdown</caption>
-          <thead><tr><th scope="col">Program or bucket</th><th scope="col">Planned</th><th scope="col">Spent</th><th scope="col">Remaining</th></tr></thead>
+          <caption>Allocations by program and event</caption>
+          <thead><tr><th scope="col">Program or bucket</th><th scope="col">Allocated</th><th scope="col">Spent</th><th scope="col">Remaining</th></tr></thead>
           <tbody>
             {budget.plan.map(program => <Fragment key={program.id}>
               <tr className="budget-subtotal"><th scope="row">{program.name} subtotal</th>{amounts(
@@ -56,16 +56,39 @@ function BudgetReport({ clubName, budget, transactions, onBack }: {
   const expenses = budgetExpenses(budget, transactions);
   const totals = itemTotals(budget.plan, expenses);
   const spentByItem = new Map<string, number>();
-  for (const row of expenses) if (row.item) spentByItem.set(row.item, (spentByItem.get(row.item) ?? 0) + row.cents);
+  const spentByBucket = new Map<string, number>();
+  for (const row of expenses) {
+    if (row.item) spentByItem.set(row.item, (spentByItem.get(row.item) ?? 0) + row.cents);
+    if (row.bucket) spentByBucket.set(row.bucket, (spentByBucket.get(row.bucket) ?? 0) + row.cents);
+  }
+  const archived = report && budget.closed_at
+    ? `Archived ${new Date(budget.closed_at).toLocaleDateString()}${report.closed_by ? ` by ${report.closed_by}` : ""}`
+    : undefined;
+
+  function download() {
+    if (!content.current) return;
+    downloadFinanceReport(content.current, {
+      clubName,
+      name: budget.name,
+      period: `${budget.start_date} – ${budget.end_date}`,
+      archived,
+      limit: budget.limit_cents,
+      spent: totalSpent(expenses),
+      unallocated: budget.limit_cents - allocated(budget.plan),
+      programs: budget.plan.map(program => ({
+        name: program.name,
+        planned: program.buckets.reduce((total, bucket) => total + bucketCost(bucket), 0),
+        spent: program.buckets.reduce((total, bucket) => total + (spentByBucket.get(bucket.id) ?? 0), 0),
+      })),
+    });
+  }
   return (
     <>
       <div className="finance-heading budget-report-tools">
         <button type="button" onClick={onBack}>← Budgets</button>
         <div className="finance-actions">
           <button type="button" onClick={() => window.print()}>Print</button>
-          <button className="finance-primary" type="button" onClick={() => {
-            if (content.current) downloadFinanceReport(content.current, budget.name);
-          }}>Download PDF</button>
+          <button className="finance-primary" type="button" onClick={download}>Download PDF</button>
         </div>
       </div>
       <article className="finance-panel budget-print-report" ref={content}>
