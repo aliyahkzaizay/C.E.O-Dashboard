@@ -1,3 +1,4 @@
+import { useInvalidateDashboardData } from "../hooks/useDashboardData";
 import { useEventClock } from "../hooks/useEventClock";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Club } from "../hooks/useClubs";
@@ -68,6 +69,7 @@ export default function Events({ club, initialEvent, onCheckIn }: {
   initialEvent?: CeoEvent | null;
   onCheckIn: (eventId: string) => void;
 }) {
+  const invalidateDashboard = useInvalidateDashboardData(club.organization_id);
   const [offset, setOffset] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [showArchived, setShowArchived] = useState(false);
@@ -115,6 +117,7 @@ export default function Events({ club, initialEvent, onCheckIn }: {
     try {
       if (permanent) await deleteEvent(club.organization_id, event.event_id);
       else await eventAction(club.organization_id, event.event_id, "archive");
+      invalidateDashboard("events", "upcoming", "attendance", "engagement");
       setNotice(permanent ? "Event deleted." : "Event archived.");
       setAttempt(n => n + 1);
     } catch (err) {
@@ -140,7 +143,7 @@ export default function Events({ club, initialEvent, onCheckIn }: {
         </div>
       </div>
 
-      {(adding || editing) && <EventForm key={editing?.event_id ?? "new"} event={editing ?? undefined} organizationId={club.organization_id} onCancel={closeForm} onSaved={() => { const wasEditing = !!editing; closeForm(); setAttempt(n => n + 1); setNotice(wasEditing ? "Event updated." : "Event added."); }} />}
+      {(adding || editing) && <EventForm key={editing?.event_id ?? "new"} event={editing ?? undefined} organizationId={club.organization_id} onCancel={closeForm} onSaved={() => { invalidateDashboard("events", "upcoming", "attendance", "engagement"); const wasEditing = !!editing; closeForm(); setAttempt(n => n + 1); setNotice(wasEditing ? "Event updated." : "Event added."); }} />}
       {notice && <p className="event-notice event-success" role="status">{notice}</p>}
       {actionError && <p className="event-notice event-error" role="alert">{actionError}</p>}
       <div aria-busy={loading}>

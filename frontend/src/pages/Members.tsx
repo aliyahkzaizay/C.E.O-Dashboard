@@ -1,3 +1,4 @@
+import { useDashboardData, useInvalidateDashboardData } from "../hooks/useDashboardData";
 import { useEffect, useId, useRef, useState } from "react";
 import { useAttendanceReport } from "../hooks/useAttendanceReport";
 import { useEngagement } from "../hooks/useEngagement";
@@ -95,12 +96,15 @@ function MemberEngagementInsights({ state, onViewMember, settings }: {
 
 /** Display only the selected club's roster; parent keys this page by club ID. */
 export default function Members({ club, initiallyAdding = false }: { club: Club; initiallyAdding?: boolean }) {
+  const invalidateDashboard = useInvalidateDashboardData(club.organization_id);
   const { attendance, latestMonth } = useAttendanceReport(club.organization_id);
   const [importing, setImporting] = useState(false);
   const [search, setSearch] = useState("");
-  const [rosterCount, setRosterCount] = useState<{ attempt: number; total?: number; error?: string } | null>(null);
   const [offset, setOffset] = useState(0);
   const [attempt, setAttempt] = useState(0);
+  const rosterCount = useDashboardData(club.organization_id, "memberCount", attempt);
+  const totalMembers = rosterCount && "data" in rosterCount ? rosterCount.data : undefined;
+  const countUnavailable = rosterCount && "error" in rosterCount;
   const [engagementRevision, setEngagementRevision] = useState(0);
   const engagement = useEngagement(club.organization_id, attempt + engagementRevision);
   const engagementByMember = new Map(engagement?.report?.members.map(member => [member.member_id, member.status]));
@@ -137,16 +141,6 @@ export default function Members({ club, initiallyAdding = false }: { club: Club;
     }, term ? 250 : 0);
     return () => { active = false; window.clearTimeout(timer); controller.abort(); };
   }, [club.organization_id, offset, key, term]);
-  useEffect(() => {
-    const controller = new AbortController();
-    let active = true;
-    void listMembers(club.organization_id, 0, controller.signal, "", 1).then(page => {
-      if (active) setRosterCount({ attempt, total: page.total });
-    }).catch(() => {
-      if (active) setRosterCount({ attempt, error: "Count unavailable" });
-    });
-    return () => { active = false; controller.abort(); };
-  }, [club.organization_id, attempt]);
   function changeSearch(value: string) { setSearch(value); setOffset(0); }
   function closeForm() { setEditing(null); setAdding(false); addButton.current?.focus(); }
   async function removeMember(member: Member) {
@@ -157,6 +151,7 @@ export default function Members({ club, initiallyAdding = false }: { club: Club;
     setRemoveError("");
     try {
       await archiveMember(club.organization_id, member.member_id);
+      invalidateDashboard("memberCount", "engagement");
       if (editing?.member_id === member.member_id) closeForm();
       if (selectedMemberId === member.member_id) setSelectedMemberId(null);
       setAttempt(n => n + 1);
@@ -172,7 +167,7 @@ export default function Members({ club, initiallyAdding = false }: { club: Club;
   return <div className="members-page">
     {selectedMemberId && <MemberDetails key={selectedMemberId} organizationId={club.organization_id} memberId={selectedMemberId} identifierLabel={externalLabel} onClose={() => setSelectedMemberId(null)} onEdit={member => { setSelectedMemberId(null); setAdding(false); setEditing(member); setNotice(""); }} />}
     <div className="member-metrics">
-      <section className="member-card member-metric"><span className="metric-dot" aria-hidden="true" /><div><h2>Total Members</h2><strong>{rosterCount?.attempt === attempt ? rosterCount.total ?? "—" : "—"}</strong><p>{rosterCount?.attempt === attempt && rosterCount.error ? rosterCount.error : "Current roster"}</p></div></section>
+      <section className="member-card member-metric"><span className="metric-dot" aria-hidden="true" /><div><h2>Total Members</h2><strong>{totalMembers ?? "—"}</strong><p>{countUnavailable ? "Count unavailable" : "Current roster"}</p></div></section>
       <section className="member-card member-metric">
         <span className="metric-dot muted" aria-hidden="true" />
         <div><h2>Monthly Attendance</h2>
@@ -187,8 +182,8 @@ export default function Members({ club, initiallyAdding = false }: { club: Club;
       <section className="member-card member-roster" aria-labelledby="roster-heading">
         <div className="member-section-heading"><h2 id="roster-heading">Member Roster</h2><div className="member-roster-actions"><button type="button" disabled={importing} onClick={() => { setImporting(true); setEditing(null); setAdding(false); setNotice(""); }}>Import members</button><button ref={addButton} disabled={importing} className="member-primary" type="button" aria-expanded={adding} onClick={() => { setEditing(null); setAdding(true); setNotice(""); }}>+ Add member</button></div></div>
         <div className="member-search"><label htmlFor="member-search">Search members</label><div><input id="member-search" type="search" placeholder="Name, email, or external ID" maxLength={100} value={search} onChange={event => changeSearch(event.target.value)} aria-controls="member-results" autoComplete="off" />{search && <button type="button" onClick={() => changeSearch("")}>Clear search</button>}</div></div>
-        {importing && <MemberImport organizationId={club.organization_id} identifierLabel={externalLabel} onClose={() => { setImporting(false); addButton.current?.focus(); }} onImported={() => { changeSearch(""); setAttempt(n => n + 1); }} />}
-        {(adding || editing) && <MemberForm key={editing?.member_id ?? "new"} member={editing ?? undefined} organizationId={club.organization_id} identifierLabel={externalLabel} onCancel={closeForm} onSaved={() => { const wasEditing = !!editing; closeForm(); if (!wasEditing) changeSearch(""); setAttempt(n => n + 1); setNotice(wasEditing ? "Member updated successfully." : "Member added successfully."); }} />}
+        {importing && <MemberImport organizationId={club.organization_id} identifierLabel={externalLabel} onClose={() => { setImporting(false); addButton.current?.focus(); }} onImported={() => { invalidateDashboard("memberCount", "engagement"); changeSearch(""); setAttempt(n => n + 1); }} />}
+        {(adding || editing) && <MemberForm key={editing?.member_id ?? "new"} member={editing ?? undefined} organizationId={club.organization_id} identifierLabel={externalLabel} onCancel={closeForm} onSaved={() => { invalidateDashboard("memberCount", "engagement"); const wasEditing = !!editing; closeForm(); if (!wasEditing) changeSearch(""); setAttempt(n => n + 1); setNotice(wasEditing ? "Member updated successfully." : "Member added successfully."); }} />}
         {notice && <p className="member-success" role="status">{notice}</p>}
         {removeError && <p role="alert">{removeError}</p>}
         <div id="member-results" aria-busy={loading}>
@@ -208,7 +203,7 @@ export default function Members({ club, initiallyAdding = false }: { club: Club;
       </section>
       <MemberEngagementInsights state={engagement} onViewMember={setSelectedMemberId}
         settings={club.access_role === "owner" ? {
-          clubId: club.organization_id, onSaved: () => setEngagementRevision(value => value + 1),
+          clubId: club.organization_id, onSaved: () => { invalidateDashboard("engagement"); setEngagementRevision(value => value + 1); },
         } : undefined} />
     </div>
   </div>;

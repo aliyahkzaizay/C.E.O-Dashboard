@@ -1,3 +1,4 @@
+import { useInvalidateDashboardData } from "../hooks/useDashboardData";
 import { useEffect, useId, useRef, useState } from "react";
 import EventAttendance from "../components/EventAttendance";
 import CheckInSharePanel from "../components/CheckInSharePanel";
@@ -10,6 +11,7 @@ export default function EventCheckIn({ organizationId, clubName, eventId, onBack
   eventId: string;
   onBack: () => void;
 }) {
+  const invalidateDashboard = useInvalidateDashboardData(organizationId);
   const attendanceId = useId();
   const [showAttendance, setShowAttendance] = useState(false);
   const [event, setEvent] = useState<CeoEvent>();
@@ -32,7 +34,8 @@ export default function EventCheckIn({ organizationId, clubName, eventId, onBack
     inFlight.current = true;
     try {
       const settings = await eventAction(organizationId, eventId, action);
-      setEvent(current => current ? { ...current, ...settings } : current);
+      invalidateDashboard("events", "upcoming", "attendance", "engagement");
+    setEvent(current => current ? { ...current, ...settings } : current);
     } finally {
       inFlight.current = false;
     }

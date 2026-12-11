@@ -1,3 +1,4 @@
+import { useInvalidateDashboardData } from "../hooks/useDashboardData";
 import { listEvents, type CeoEvent } from "../lib/events";
 import { useEffect, useState } from "react";
 import type { Club } from "../hooks/useClubs";
@@ -12,6 +13,7 @@ import { financeCategories, loadFinance, summarizeFinance, saveFinanceSettings, 
 import "./Finance.css";
 /** Load persisted club finances; only confirmed responses update the visible records. */
 export default function Finance({ club }: { club: Club }) {
+ const invalidateDashboard = useInvalidateDashboardData(club.organization_id);
  const [tab, setTab] = useState<"overview" | "budgets">("overview");
  const [budgetState, setBudgetState] = useState<{ budgets: Budget[]; error: string }>();
  const [budgetAttempt, setBudgetAttempt] = useState(0);
@@ -154,6 +156,7 @@ export default function Finance({ club }: { club: Club }) {
   onSave={async openingCents => {
    const startDate = settings?.startDate ?? transactions.reduce((earliest, row) => row.date < earliest ? row.date : earliest, today());
    const saved = await saveFinanceSettings(club.organization_id, { openingCents, startDate, budget: legacyBudget ?? null });
+   invalidateDashboard("finance");
    setSettings(saved); setSetupOpen(false); setNotice("Opening balance saved.");
   }} />
   <section className="finance-panel finance-period-totals">
@@ -187,6 +190,7 @@ export default function Finance({ club }: { club: Club }) {
    setTransactions(rows => [...rows, saved]);
   }
   setForm(null);
+  invalidateDashboard("finance");
   setNotice(editing ? "Transaction updated." : "Transaction saved.");}} onReport={async (row,file)=>{const saved=await uploadReport(club.organization_id,row,file);setReports(rows=>[saved,...rows]);setForm(null);setNotice("Report uploaded.");}} />}
  <FinanceTrend transactions={activeTransactions} />
  <section className="finance-panel">
