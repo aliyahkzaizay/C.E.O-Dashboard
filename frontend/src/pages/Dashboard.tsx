@@ -1,3 +1,4 @@
+import { DashboardDataContext } from "../hooks/useDashboardData";
 import InvitationNotifications from "../components/InvitationNotifications";
 import AppearanceSettings from "../components/AppearanceSettings";
 import { useAppearance } from "../hooks/useAppearance";
@@ -33,6 +34,7 @@ const invitationAcceptedMessage = "Invitation accepted. Your club is now availab
 
 /** Displays Home, club creation, invitation acceptance, or account settings in the shared layout. */
 export default function Dashboard({ userId, email, fullName, accountCreatedAt, onSignOut, isSigningOut, error, pendingInvitation, onClearInvitation }: DashboardProps) {
+  const [dashboardCache] = useState(() => new Map());
   const { appearance, updateAppearance, storageError } = useAppearance(userId);
   const { clubs, isLoading, error: clubsError, retry } = useClubs(userId);
   const { view, clubId: selectedId, checkInEventId, navigate } = useDashboardNavigation();
@@ -67,6 +69,7 @@ export default function Dashboard({ userId, email, fullName, accountCreatedAt, o
   }
 
   return (
+    <DashboardDataContext.Provider value={dashboardCache}>
     <DashboardLayout
       title={activeView === "finance" ? "Finance" : activeView === "members" ? "Members" : activeView === "events" ? (checkInEventId ? "Event check-in" : "Events") : activeView === "settings" ? "Settings" : activeView === "join" ? "Join a club" : activeView === "create" ? "Create a club" : `Welcome${fullName.trim() ? `, ${fullName.trim().split(/\s+/)[0]}` : ""}`}
       clubSelector={{
@@ -165,5 +168,6 @@ export default function Dashboard({ userId, email, fullName, accountCreatedAt, o
         </section>
       )}
     </DashboardLayout>
+    </DashboardDataContext.Provider>
   );
 }

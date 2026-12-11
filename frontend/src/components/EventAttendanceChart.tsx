@@ -1,5 +1,6 @@
-import { useEffect, useId, useState } from "react";
-import { getAttendanceReport, type AttendanceReport } from "../lib/attendanceAnalytics";
+import { useDashboardData } from "../hooks/useDashboardData";
+import { useId, useState } from "react";
+import type { AttendanceReport } from "../lib/attendanceAnalytics";
 
 const EVENTS_PER_PAGE = 8;
 
@@ -18,10 +19,8 @@ export default function EventAttendanceChart({ clubId, revision, onAttendance }:
   const heading = useId();
   const [page, setPage] = useState(0);
   const [retry, setRetry] = useState(0);
-  const key = `${clubId}:${revision}:${retry}`;
-  const [result, setResult] = useState<{ key: string } & ({ report: AttendanceReport } | { error: string })>();
-  const current = result?.key === key ? result : undefined;
-  const report = current && "report" in current ? current.report : undefined;
+  const current = useDashboardData(clubId, "attendance", revision + retry);
+  const report = current && "data" in current ? current.data : undefined;
   const events = report?.events.toSorted((a, b) =>
     Date.parse(b.starts_at) - Date.parse(a.starts_at) || a.event_id.localeCompare(b.event_id),
   ) ?? [];
@@ -31,18 +30,6 @@ export default function EventAttendanceChart({ clubId, revision, onAttendance }:
   const visible = events.slice(offset, offset + EVENTS_PER_PAGE).reverse();
   const totalCheckIns = events.reduce((total, event) => total + event.attendees, 0);
   const maximum = events.reduce((largest, event) => Math.max(largest, event.attendees), 1);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void getAttendanceReport(clubId, controller.signal).then(report => {
-      if (!controller.signal.aborted) setResult({ key, report });
-    }).catch(error => {
-      if (!controller.signal.aborted) setResult({
-        key, error: error instanceof Error ? error.message : "Couldn’t load event attendance.",
-      });
-    });
-    return () => controller.abort();
-  }, [clubId, key]);
 
   return (
     <section className="events-card event-attendance-chart" aria-labelledby={heading}>
