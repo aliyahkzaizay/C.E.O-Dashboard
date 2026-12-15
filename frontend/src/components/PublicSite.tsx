@@ -72,8 +72,8 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         <section className="intro" aria-labelledby="intro-title">
           <Link className="wordmark" to="/">C.E.O.</Link>
           <div className="intro-copy">
-            <h1 id="intro-title">Run your club from one dashboard.</h1>
-            <p>Manage your roster, plan events, and see where your club’s money goes.</p>
+            <h1 id="intro-title">Run your student club from one dashboard.</h1>
+            <p>C.E.O. helps college club officers manage their roster, run QR event check-in, track attendance, and plan budgets.</p>
           </div>
           <DashboardPreview />
         </section>
