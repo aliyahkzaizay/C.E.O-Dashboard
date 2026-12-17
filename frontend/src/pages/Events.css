@@ -173,26 +173,49 @@
 }
 
 .events-periods {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 248px);
+}
+
+.events-periods::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  width: 50%;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--ceo-accent);
+  pointer-events: none;
+  transition: inset-inline-start 180ms ease;
+}
+
+.events-periods:has(button:last-child[aria-pressed="true"])::after {
+  inset-inline-start: 50%;
 }
 
 .events-page .events-periods button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 8px 10px;
   border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
+  border-radius: 6px 6px 0 0;
   color: var(--ceo-muted);
 }
 
 .events-page .events-periods button[aria-pressed="true"] {
-  border-bottom-color: var(--ceo-accent);
+  background: var(--ceo-accent-soft);
   color: var(--ceo-accent-text);
   font-weight: 650;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .events-periods::after,
+  .events-page .events-periods button { transition: none; }
 }
 
 .events-period-count,

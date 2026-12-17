@@ -1,6 +1,6 @@
 import { useInvalidateDashboardData } from "../hooks/useDashboardData";
 import { useEventClock } from "../hooks/useEventClock";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { academicYearLabel, currentAcademicStartYear, loadClubAcademicStartYear } from "../lib/academicYear";
 import type { Club } from "../hooks/useClubs";
@@ -107,7 +107,13 @@ export default function Events({ club, initialEvent, headerActions, returnState,
   const [offset, setOffset] = useState(returnState?.offset ?? 0);
   const [attempt, setAttempt] = useState(0);
   const [showArchived, setShowArchived] = useState(returnState?.showArchived ?? false);
-  const [result, setResult] = useState<{ key: string; data?: EventPage; counts?: Record<EventListPeriod, number>; error?: string } | null>(null);
+  const [result, setResult] = useState<{ key: string; data?: EventPage; error?: string } | null>(null);
+  const [countSnapshot, setCountSnapshot] = useState<{
+    key: string;
+    revision?: number;
+    counts: Partial<Record<EventListPeriod, number>>;
+  }>();
+  const readCountSnapshot = useEffectEvent(() => countSnapshot);
   const [viewing, setViewing] = useState<ViewingEvent | null>(null);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<CeoEvent | null>(() => initialEvent?.organization_id === club.organization_id && !initialEvent.archived_at ? initialEvent : null);
@@ -119,12 +125,27 @@ export default function Events({ club, initialEvent, headerActions, returnState,
   const bottomLink = useRef<HTMLAnchorElement>(null);
   const [atBottom, setAtBottom] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const pendingPeriodAnimation = useRef<EventListPeriod | null>(null);
   const pendingReturn = useRef(returnState);
 
-  const key = JSON.stringify([period, offset, attempt, showArchived, term, semester]);
+  const countKey = JSON.stringify([club.organization_id, showArchived, term, semester]);
+  const counts = countSnapshot?.key === countKey ? countSnapshot.counts : undefined;
+  const key = JSON.stringify([period, offset, attempt, countKey]);
   const current = result?.key === key ? result : null;
   const data = current?.data;
   const loading = !current;
+
+  useLayoutEffect(() => {
+    if (!current || pendingPeriodAnimation.current !== period) return;
+    pendingPeriodAnimation.current = null;
+    if (!current.data || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const animation = resultsRef.current?.animate(
+      [{ opacity: 0.35, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }],
+      { duration: 170, easing: "ease-out" },
+    );
+    return () => animation?.cancel();
+  }, [current, period]);
 
   useEffect(() => {
     const link = bottomLink.current;
@@ -182,20 +203,30 @@ export default function Events({ club, initialEvent, headerActions, returnState,
     let active = true;
     const otherPeriod = period === "upcoming" ? "past" : "upcoming";
     const filters = { search: term, semester };
+    const snapshot = readCountSnapshot();
+    const cached = snapshot?.key === countKey ? snapshot : undefined;
+    const refreshOtherCount = cached?.revision !== attempt || cached.counts[otherPeriod] === undefined;
     const timer = window.setTimeout(() => {
-    void Promise.all([
-      listEvents(club.organization_id, offset, controller.signal, showArchived, PAGE_SIZE, period, filters),
-      listEvents(club.organization_id, 0, controller.signal, showArchived, 1, otherPeriod, filters).catch(() => null),
-    ]).then(([page, otherPage]) => {
-      if (!active) return;
-      if (offset > 0 && offset >= page.total) { setOffset(Math.max(0, Math.ceil(page.total / PAGE_SIZE) - 1) * PAGE_SIZE); return; }
-      setResult({ key, data: page, counts: otherPage ? { [period]: page.total, [otherPeriod]: otherPage.total } as Record<EventListPeriod, number> : undefined });
-    }).catch(error => {
-      if (active) setResult({ key, error: error instanceof Error ? error.message : "Unable to load events." });
-    });
+      void Promise.all([
+        listEvents(club.organization_id, offset, controller.signal, showArchived, PAGE_SIZE, period, filters),
+        refreshOtherCount
+          ? listEvents(club.organization_id, 0, controller.signal, showArchived, 1, otherPeriod, filters).catch(() => null)
+          : Promise.resolve(null),
+      ]).then(([page, otherPage]) => {
+        if (!active) return;
+        setCountSnapshot({
+          key: countKey,
+          revision: otherPage ? attempt : cached?.revision,
+          counts: { ...cached?.counts, [period]: page.total, ...(otherPage && { [otherPeriod]: otherPage.total }) },
+        });
+        if (offset > 0 && offset >= page.total) { setOffset(Math.max(0, Math.ceil(page.total / PAGE_SIZE) - 1) * PAGE_SIZE); return; }
+        setResult({ key, data: page });
+      }).catch(error => {
+        if (active) setResult({ key, error: error instanceof Error ? error.message : "Unable to load events." });
+      });
     }, term ? 250 : 0);
     return () => { active = false; window.clearTimeout(timer); controller.abort(); };
-  }, [club.organization_id, offset, key, showArchived, period, term, semester]);
+  }, [club.organization_id, offset, key, countKey, attempt, showArchived, period, term, semester]);
 
   useEffect(() => {
     if (period !== "upcoming" || !data?.items.length) return;
@@ -270,9 +301,14 @@ export default function Events({ club, initialEvent, headerActions, returnState,
         <div className="events-periods" role="group" aria-label="Event time period">
           {(["upcoming", "past"] as const).map(option => (
             <button key={option} type="button" aria-pressed={period === option}
-              onClick={() => { if (period !== option) { setPeriod(option); setOffset(0); } }}>
+              onClick={() => {
+                if (period === option) return;
+                pendingPeriodAnimation.current = option;
+                setPeriod(option);
+                setOffset(0);
+              }}>
               {option === "upcoming" ? "Upcoming" : "Past"}
-              {current?.counts && <span className="events-period-count">{current.counts[option]}</span>}
+              {counts?.[option] !== undefined && <span className="events-period-count">{counts[option]}</span>}
             </button>
           ))}
         </div>
@@ -305,7 +341,7 @@ export default function Events({ club, initialEvent, headerActions, returnState,
       {(adding || editing) && <EventForm key={editing?.event_id ?? "new"} event={editing ?? undefined} organizationId={club.organization_id} onCancel={closeForm} onSaved={() => { invalidateDashboard("events", "upcoming", "attendance", "engagement"); const wasEditing = !!editing; closeForm(); setAttempt(n => n + 1); setNotice(wasEditing ? "Event updated." : "Event added."); }} />}
       {notice && <p className="event-notice event-success" role="status">{notice}</p>}
       {actionError && <p className="event-notice event-error" role="alert">{actionError}</p>}
-      <div aria-busy={loading && !yearError}>
+      <div ref={resultsRef} aria-busy={loading && !yearError}>
         {yearError ? <div className="event-empty">
           <p role="alert">Couldn’t load the club’s academic year.</p>
           <button type="button" onClick={() => { setYearError(false); setYearAttempt(value => value + 1); }}>Retry</button>
