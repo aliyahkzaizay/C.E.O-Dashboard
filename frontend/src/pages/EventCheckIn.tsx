@@ -1,18 +1,18 @@
 import { useInvalidateDashboardData } from "../hooks/useDashboardData";
-import { useEffect, useId, useRef, useState } from "react";
-import EventAttendance from "../components/EventAttendance";
+import { useEffect, useRef, useState } from "react";
+import EventDetails from "../components/EventDetails";
 import CheckInSharePanel from "../components/CheckInSharePanel";
 import { eventAction, getEvent, type CeoEvent, type EventAction } from "../lib/events";
 import "./Events.css";
 
-export default function EventCheckIn({ organizationId, clubName, eventId, onBack }: {
+export default function EventCheckIn({ organizationId, clubName, eventId, identifierLabel, onBack }: {
   organizationId: string;
   clubName: string;
   eventId: string;
+  identifierLabel: string;
   onBack: () => void;
 }) {
   const invalidateDashboard = useInvalidateDashboardData(organizationId);
-  const attendanceId = useId();
   const [showAttendance, setShowAttendance] = useState(false);
   const [event, setEvent] = useState<CeoEvent>();
   const [error, setError] = useState("");
@@ -57,21 +57,21 @@ export default function EventCheckIn({ organizationId, clubName, eventId, onBack
             eventName={event.event_name}
             clubName={clubName}
             officerActions={
-              <button type="button" className="share-panel-button" aria-expanded={showAttendance} aria-controls={attendanceId}
-                onClick={() => setShowAttendance(open => !open)}>
-                {showAttendance ? "Hide attendance" : "View attendance"}
+              <button type="button" className="share-panel-button" aria-haspopup="dialog"
+                onClick={() => setShowAttendance(true)}>
+                View attendance
               </button>
-            }
-            attendance={
-              <div id={attendanceId} hidden={!showAttendance}>
-                {showAttendance && <EventAttendance organizationId={organizationId} eventId={eventId} />}
-              </div>
             }
             isOpen={event.check_in_open}
             canToggle={event.status !== "cancelled" && !event.attendance_finalized_at}
             disabledReason={event.status === "cancelled" ? "This event was cancelled." : event.attendance_finalized_at ? "Attendance is finalized." : undefined}
             onSetOpen={open => saveAction(open ? "open-checkin" : "close-checkin")}
           />
+          {showAttendance && (
+            <EventDetails event={event} organizationId={organizationId} identifierLabel={identifierLabel}
+              attendanceOnly onClose={() => setShowAttendance(false)}
+              onAttendanceChanged={() => invalidateDashboard("attendance", "engagement", "memberCount")} />
+          )}
         </>}
     </section>
   );

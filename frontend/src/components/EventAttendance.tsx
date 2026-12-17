@@ -205,7 +205,7 @@ export default function EventAttendance({ organizationId, eventId, onAttendanceC
       {!current ? <p role="status">Loading attendance…</p>
         : "error" in current ? <p role="alert">Couldn’t load attendance.</p>
         : <>
-          <div className="event-attendance-summary">
+          <div className={`event-attendance-summary${current.count === 0 ? " event-attendance-summary--empty" : ""}`}>
           <p className="event-attendance-total" role="status"><strong>{current.count}</strong>{" "}
             {current.count === 1 ? "person" : "people"} checked in</p>
           <div className="event-attendance-refresh-status">
@@ -263,7 +263,7 @@ export default function EventAttendance({ organizationId, eventId, onAttendanceC
               ))}
               </ul>
             </div>
-          ) : current.count === 0 && <p>No check-ins yet.</p>}
+          ) : null}
           {(page > 0 || current.count > PAGE_SIZE) && (
             <div className="event-attendance-pagination">
               <button type="button" disabled={page === 0} onClick={() => setPage(value => value - 1)}>Previous</button>

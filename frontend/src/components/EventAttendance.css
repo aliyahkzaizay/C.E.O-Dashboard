@@ -492,6 +492,24 @@
   margin: 8px 0 0;
 }
 
+.event-attendance-add > h3 + p {
+  margin: 8px 0 20px;
+}
+
+.event-details--attendance .event-attendance-summary--empty {
+  display: grid;
+  flex: 1 0 auto;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  border-bottom: 0;
+  text-align: center;
+}
+
+.event-attendance-summary--empty .event-attendance-refresh-status {
+  justify-content: center;
+}
+
 .event-attendance-add .member-form {
   margin: 20px 0 0;
   padding: 20px 0 0;

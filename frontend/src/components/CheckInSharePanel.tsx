@@ -8,7 +8,6 @@ type Props = {
   eventName?: string
   clubName?: string
   officerActions?: ReactNode
-  attendance?: ReactNode
   isOpen: boolean
   /** False when the backend will refuse to open check-in (cancelled or finalized events). */
   canToggle?: boolean
@@ -21,7 +20,7 @@ function fileSafe(name: string) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)
 }
 
-export default function CheckInSharePanel({ token, eventName, clubName, officerActions, attendance, isOpen, canToggle = true, disabledReason, onSetOpen }: Props) {
+export default function CheckInSharePanel({ token, eventName, clubName, officerActions, isOpen, canToggle = true, disabledReason, onSetOpen }: Props) {
   const heading = useId()
   const linkId = useId()
   const presentation = useRef<HTMLDialogElement>(null)
@@ -110,7 +109,6 @@ export default function CheckInSharePanel({ token, eventName, clubName, officerA
           {saving ? 'Saving…' : isOpen ? 'Close check-in' : 'Open check-in'}
         </button>
       </div>
-      {attendance}
       {stage}
       {!canToggle && !isOpen && disabledReason && <p className="share-panel-hint">{disabledReason}</p>}
       {reach === 'this-device' && <p className="share-panel-note">This QR points to localhost and only works on this computer.</p>}
