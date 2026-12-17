@@ -14,6 +14,13 @@ import "./Events.css";
 
 const PAGE_SIZE = 20;
 
+type ViewingEvent = { event: CeoEvent; attendanceOnly?: false }
+  | { event: EventDetailsEvent; attendanceOnly: true };
+
+function canManageCheckIn(event: CeoEvent) {
+  return !event.archived_at && event.status !== "cancelled" && !event.attendance_finalized_at;
+}
+
 type RowActionsProps = {
   event: CeoEvent;
   disabled: boolean;
@@ -51,7 +58,7 @@ function EventRowActions({ event, disabled, onEdit, onCheckIn, onArchive, onDele
     <div ref={popover} id={id} popover="auto" className="event-action-popover" aria-label={`Actions for ${event.event_name}`}>
       {!event.archived_at && <>
         <button type="button" onClick={() => { close(); onEdit(); }}>Edit event</button>
-        {event.status !== "cancelled" && !event.attendance_finalized_at && (
+        {canManageCheckIn(event) && (
           <button type="button" onClick={() => { close(); onCheckIn(); }}>Manage check-in</button>
         )}
       </>}
@@ -85,7 +92,7 @@ export default function Events({ club, initialEvent, onCheckIn }: {
   const [attempt, setAttempt] = useState(0);
   const [showArchived, setShowArchived] = useState(false);
   const [result, setResult] = useState<{ key: string; data?: EventPage; counts?: Record<EventListPeriod, number>; error?: string } | null>(null);
-  const [viewing, setViewing] = useState<{ event: EventDetailsEvent; attendanceOnly?: boolean } | null>(null);
+  const [viewing, setViewing] = useState<ViewingEvent | null>(null);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<CeoEvent | null>(() => initialEvent?.organization_id === club.organization_id && !initialEvent.archived_at ? initialEvent : null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -158,9 +165,19 @@ export default function Events({ club, initialEvent, onCheckIn }: {
   }
 
   const now = useEventClock();
+  const listedEvent = viewing && data?.items.find(item => item.event_id === viewing.event.event_id);
+  const checkInEvent = viewing && !viewing.attendanceOnly ? listedEvent ?? viewing.event : null;
 
   return <div className="events-page">
-    {viewing && <EventDetails key={viewing.event.event_id} event={data?.items.find(item=>item.event_id===viewing.event.event_id) ?? viewing.event} attendanceOnly={viewing.attendanceOnly} organizationId={club.organization_id} identifierLabel={club.matching_method === "external_id" ? club.member_identifier_label : "External member ID"} onAttendanceChanged={() => { invalidateDashboard("attendance", "engagement", "memberCount"); setAttempt(value => value + 1); }} onClose={()=>setViewing(null)} />}
+    {viewing && <EventDetails key={viewing.event.event_id} event={listedEvent ?? viewing.event}
+      attendanceOnly={viewing.attendanceOnly} organizationId={club.organization_id}
+      identifierLabel={club.matching_method === "external_id" ? club.member_identifier_label : "External member ID"}
+      onAttendanceChanged={() => { invalidateDashboard("attendance", "engagement", "memberCount"); setAttempt(value => value + 1); }}
+      onManageCheckIn={checkInEvent && canManageCheckIn(checkInEvent) ? () => {
+        setViewing(null);
+        onCheckIn(checkInEvent.event_id);
+      } : undefined}
+      onClose={() => setViewing(null)} />}
     <EventAttendanceChart clubId={club.organization_id} revision={attempt}
       onAttendance={event => setViewing({ event, attendanceOnly: true })} />
     <section className="events-card" aria-labelledby="events-heading">
