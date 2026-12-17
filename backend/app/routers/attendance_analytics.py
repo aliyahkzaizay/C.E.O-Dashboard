@@ -30,7 +30,8 @@ class EventRow(BaseModel):
 
 class AttendanceRow(BaseModel):
     event_id: UUID
-    member_id: UUID
+    member_id: UUID | None
+    attendance_id: UUID | None = None
 
 
 class EventCount(EventRow):
@@ -121,6 +122,7 @@ def reporting_period(start: date | None = None, end: date | None = None):
 async def report_records(
     client: httpx.AsyncClient, org_id: UUID, period: ReportingPeriod, now: datetime,
     member_id: UUID | None = None,
+    *, include_guests: bool = False,
 ):
     zone = ZoneInfo(DEFAULT_TIMEZONE)
     lower = datetime.combine(period.start, time.min, zone).isoformat()
@@ -132,13 +134,15 @@ async def report_records(
     }
     scope = f"eq.{org_id}"
     member_scope = {"member_id": f"eq.{member_id}"} if member_id else {}
+    if not include_guests and member_id is None:
+        member_scope = {"member_id": "not.is.null"}
     return await gather(
         read_rows(client, "events", {
             "select": "event_id,event_name,starts_at", "organization_id": scope,
             "order": "event_id.asc", **event_filters,
         }, EventRow),
         read_rows(client, "attendance", {
-            "select": "event_id,member_id,event:events!attendance_event_same_club!inner(event_id)",
+            "select": "attendance_id,event_id,member_id,event:events!attendance_event_same_club!inner(event_id)",
             "organization_id": scope, "event.organization_id": scope,
             "voided_at": "is.null", "order": "attendance_id.asc",
             **member_scope,
@@ -156,10 +160,10 @@ async def attendance_report(
 ):
     """Rank events and calculate monthly averages for a half-open reporting period."""
     period, now = reporting_period(start, end)
-    event_rows, attendance_rows = await report_records(client, org_id, period, now)
+    event_rows, attendance_rows = await report_records(client, org_id, period, now, include_guests=True)
     club = str(org_id)
     events = [EventRecord(str(row.event_id), club, row.starts_at) for row in event_rows]
-    attendance = [AttendanceRecord(str(row.event_id), str(row.member_id)) for row in attendance_rows]
+    attendance = [AttendanceRecord(str(row.event_id), str(row.member_id or row.attendance_id)) for row in attendance_rows]
     # Attendance's same-club foreign keys establish member identity without loading private roster fields.
     members = [MemberRecord(member_id, club) for member_id in {row.member_id for row in attendance}]
     rows_by_id = {str(row.event_id): row for row in event_rows}

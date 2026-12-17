@@ -24,7 +24,7 @@ export function useDashboardNavigation() {
     return () => window.removeEventListener("popstate", restore);
   }, []);
 
-  function navigate(view: DashboardView, clubId: string | null, checkInEventId: string | null = null) {
+  function navigate(view: DashboardView, clubId: string | null, checkInEventId: string | null = null, historyState: object | null = null) {
     const url = new URL(window.location.href);
     url.searchParams.set("view", view);
     if (clubId) url.searchParams.set("club", clubId);
@@ -32,7 +32,7 @@ export function useDashboardNavigation() {
     if (view === "events" && checkInEventId) url.searchParams.set("checkIn", checkInEventId);
     else url.searchParams.delete("checkIn");
     url.searchParams.delete("tab");
-    if (url.href !== window.location.href) window.history.pushState(null, "", url);
+    if (url.href !== window.location.href) window.history.pushState(historyState, "", url);
     setNavigation({ view, clubId, checkInEventId });
   }
   return { ...navigation, navigate };

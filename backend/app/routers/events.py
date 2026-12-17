@@ -1,5 +1,5 @@
 """Officer-only event endpoints backed by Supabase storage."""
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from app.dependencies import get_officer_org_id
 from app.routers.members import get_supabase_client
-from app.schemas.events import EventCreate, EventListResponse, EventResponse, EventSettingsResponse, EventUpdate
+from app.schemas.events import EventCreateRequest, EventListResponse, EventResponse, EventSettingsResponse, EventUpdate
 from app.services import events as event_service
 
 router = APIRouter(prefix="/api/events", tags=["Events"])
@@ -18,13 +18,17 @@ SupabaseClient = Annotated[httpx.AsyncClient, Depends(get_supabase_client)]
 @router.get("", response_model=EventListResponse)
 async def list_events(org_id: OfficerOrg, client: SupabaseClient,
                       include_archived: bool = False, upcoming: bool = False,
-                      limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
+                      limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
+                      period: Literal["upcoming", "past"] | None = None,
+                      search: str = Query("", max_length=100),
+                      semester: str | None = Query(None, pattern=r"^((all|fall|spring)-20[0-9]{2}|spring-2100)$"),
+                      month: str | None = Query(None, pattern=r"^(20[0-9]{2}|2100)-(0[1-9]|1[0-2])$")):
     """List events after verifying the caller's access to the selected club."""
-    return await event_service.list_events(client, org_id, include_archived, limit, offset, upcoming)
+    return await event_service.list_events(client, org_id, include_archived, limit, offset, upcoming, period, search, semester, month)
 
 
 @router.post("", response_model=EventResponse, status_code=201)
-async def create_event(body: EventCreate, org_id: OfficerOrg, client: SupabaseClient):
+async def create_event(body: EventCreateRequest, org_id: OfficerOrg, client: SupabaseClient):
     """Create a persisted event with a server-generated check-in token."""
     return await event_service.create_event(client, org_id, body)
 

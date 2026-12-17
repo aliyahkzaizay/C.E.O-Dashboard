@@ -1,5 +1,6 @@
 """Exercise event routes against simulated Supabase; no live data is changed."""
 import json
+from datetime import datetime
 
 import httpx
 import pytest
@@ -13,7 +14,7 @@ USER = "00000000-0000-4000-8000-000000000002"
 EVENT = "00000000-0000-4000-8000-000000000003"
 OTHER = "00000000-0000-4000-8000-000000000004"
 HEADERS = {"Authorization": "Bearer fake-session", "X-Org-Id": ORG}
-BODY = {"event_name": " Meeting ", "starts_at": "2026-11-08T15:00:00-05:00"}
+BODY = {"event_name": " Meeting ", "starts_at": "2026-11-08T15:00:00-05:00", "ends_at": "2026-11-08T16:00:00-05:00"}
 URL = f"/api/events/{EVENT}"
 
 
@@ -23,7 +24,7 @@ def upstream(monkeypatch):
     monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
     monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
     state = {"role": "admin", "auth": 200, "requests": [], "status": 200, "found": True, "race": False}
-    state["row"] = dict(event_id=EVENT, organization_id=ORG, event_name="Meeting", starts_at=BODY["starts_at"],
+    state["row"] = dict(event_id=EVENT, organization_id=ORG, event_name="Meeting", starts_at=BODY["starts_at"], ends_at=BODY["ends_at"],
         description=None, event_type=None, status="scheduled", check_in_token="test-token", check_in_open=False,
         attendance_finalized_at=None, archived_at=None, updated_at="2026-11-07T12:00:00+00:00")
 
@@ -37,6 +38,11 @@ def upstream(monkeypatch):
             assert request.url.params["user_id"] == f"eq.{USER}"
             assert request.url.params["organization_id"] == f"eq.{ORG}"
             return httpx.Response(200, json=[{"access_role": state["role"]}] if state["role"] else [])
+        if request.url.path == "/rest/v1/rpc/refresh_recurring_events":
+            assert json.loads(request.content) == {"p_org_id": ORG}
+            return httpx.Response(204)
+        if request.url.path == "/rest/v1/rpc/create_recurring_event":
+            return httpx.Response(200, json=[state["row"]])
         assert request.url.path == "/rest/v1/events"
         if state["status"] == "timeout":
             raise httpx.ReadTimeout("private details", request=request)
@@ -44,7 +50,7 @@ def upstream(monkeypatch):
             return httpx.Response(state["status"], json={"message": "private details"})
         if request.method == "POST":
             payload = json.loads(request.content)
-            assert set(payload) <= {"organization_id", "event_name", "starts_at", "event_type", "description", "check_in_token", "location"}
+            assert set(payload) <= {"organization_id", "event_name", "starts_at", "ends_at", "event_type", "description", "check_in_token", "location"}
             assert payload["organization_id"] == ORG
             state["row"].update(payload)
         else:
@@ -80,6 +86,41 @@ def test_create_and_read_saved_event(upstream, role):
     # A separate request reads the saved representation from Supabase, not module memory.
     assert call(path=URL).json() == created.json()
 
+
+def test_create_series_uses_atomic_officer_rpc(upstream):
+    rule = {"frequency": "custom", "time_zone": "America/New_York",
+            "interval_weeks": 2, "weekdays": [6], "occurrence_count": 4}
+    created = call("POST", json={**BODY, "repeat": rule, "series_id": OTHER})
+    assert created.status_code == 201
+    request = upstream["requests"][-1]
+    assert request.url.path == "/rest/v1/rpc/create_recurring_event"
+    payload = json.loads(request.content)
+    assert payload["p_org_id"] == ORG
+    assert payload["p_series_id"] == OTHER
+    assert payload["p_event"]["event_name"] == "Meeting"
+    assert payload["p_repeat"] == rule
+    assert call("PATCH", URL, json={"repeat": rule}).status_code == 422
+
+
+
+@pytest.mark.parametrize("end", [None, "2026-11-08T19:59:00Z", "2026-11-08T20:00:00Z"])
+def test_create_requires_end_after_start(upstream, end):
+    body = dict(BODY)
+    if end is None:
+        body.pop("ends_at")
+    else:
+        body["ends_at"] = end
+    assert call("POST", json=body).status_code == 422
+    assert not any(request.method == "POST" for request in upstream["requests"])
+
+
+def test_legacy_event_remains_readable_and_can_be_edited_with_end(upstream):
+    upstream["row"].pop("ends_at")
+    assert call(path=URL).json()["ends_at"] is None
+    assert call("PATCH", URL, json={"event_name": "Changed"}).status_code == 422
+    assert call("PATCH", URL, json={"ends_at": BODY["starts_at"]}).status_code == 422
+    assert call("PATCH", URL, json={"ends_at": BODY["ends_at"]}).json()["ends_at"] == BODY["ends_at"]
+    assert call("PATCH", URL, json={"starts_at": BODY["ends_at"]}).status_code == 422
 
 
 def test_event_location_can_be_created_and_edited(upstream):
@@ -224,6 +265,57 @@ def test_upcoming_filters_before_pagination(upstream, include_archived):
     assert params["starts_at"].startswith("gte.")
     assert before <= datetime.fromisoformat(params["starts_at"][4:]) <= after
 
+
+
+@pytest.mark.parametrize(("period", "boundary", "order"), [
+    ("upcoming", "gt", "starts_at.asc,event_id.asc"),
+    ("past", "lte", "starts_at.desc,event_id.asc"),
+])
+def test_event_period_filters_before_pagination(upstream, period, boundary, order):
+    response = call(path=f"/api/events?period={period}&limit=3&offset=3")
+    assert response.status_code == 200
+    params = upstream["requests"][-1].url.params
+    prefix = f"(or(ends_at.{boundary}."
+    assert params["and"].startswith(prefix)
+    timestamp = params["and"][len(prefix):].split(",", 1)[0]
+    datetime.fromisoformat(timestamp)
+    assert params["and"] == f"(or(ends_at.{boundary}.{timestamp},and(ends_at.is.null,starts_at.{boundary}.{timestamp})))"
+    assert "starts_at" not in params
+    assert params["order"] == order
+    assert params["archived_at"] == "is.null"
+    assert params["offset"] == "3"
+
+
+@pytest.mark.parametrize(("semester", "bounds"), [
+    ("spring-2026", "(starts_at.gte.2026-01-01T00:00:00-05:00,starts_at.lt.2026-06-01T00:00:00-04:00)"),
+    ("fall-2026", "(starts_at.gte.2026-08-01T00:00:00-04:00,starts_at.lt.2027-01-01T00:00:00-05:00)"),
+    ("all-2026", "(starts_at.gte.2026-08-01T00:00:00-04:00,starts_at.lt.2027-08-01T00:00:00-04:00)"),
+])
+def test_event_search_and_semester_combine_with_period(upstream, semester, bounds):
+    response = call(path=f"/api/events?period=past&semester={semester}&search=Arts%2C%20Inc.&offset=3")
+    assert response.status_code == 200
+    params = upstream["requests"][-1].url.params
+    assert params["and"].startswith("(or(ends_at.lte.")
+    assert params["and"].endswith("," + bounds[1:])
+    assert "starts_at" not in params
+    assert params["offset"] == "3"
+    assert params["or"] == (
+        '(event_name.imatch."(?iq)Arts, Inc.",location.imatch."(?iq)Arts, Inc.",'
+        'event_type.imatch."(?iq)Arts, Inc.")'
+    )
+
+
+def test_calendar_month_combines_with_academic_year_and_search(upstream):
+    response = call(path="/api/events?semester=all-2026&month=2026-11&search=Workshop")
+    assert response.status_code == 200
+    params = upstream["requests"][-1].url.params
+    assert params["and"] == (
+        "(starts_at.gte.2026-08-01T00:00:00-04:00,starts_at.lt.2027-08-01T00:00:00-04:00,"
+        "starts_at.gte.2026-11-01T00:00:00-04:00,starts_at.lt.2026-12-01T00:00:00-05:00)"
+    )
+    assert "Workshop" in params["or"]
+    assert params["archived_at"] == "is.null"
+    assert params["order"] == "starts_at.asc,event_id.asc"
 
 
 def test_delete_event_filters_by_club_and_unfinalized_closed_state(upstream):
