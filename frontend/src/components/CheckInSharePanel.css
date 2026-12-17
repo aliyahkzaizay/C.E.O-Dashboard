@@ -1,177 +1,236 @@
-/* Officer share panel: status + open/close, link + copy, preview, QR + download.
-   Classes are prefixed "share-panel" so they can't collide with other files. */
-
 .share-panel {
   display: grid;
-  gap: 20px;
+  gap: 18px;
   width: 100%;
-  max-width: 560px;
-  padding: 24px;
-  border: 1px solid var(--ceo-border);
-  border-radius: 16px;
-  background: var(--ceo-surface);
+  min-width: 0;
   color: var(--ceo-text);
 }
 
-.share-panel-title {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.3px;
-}
-
-.share-panel-status {
+.share-panel-header,
+.share-panel-status,
+.share-panel-event-metadata,
+.share-panel-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 8px 12px;
+}
+
+.share-panel-header {
   justify-content: space-between;
-  gap: 12px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--ceo-border);
 }
 
-.share-panel-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 14px;
+.share-panel-header > div:first-child { min-width: 0; }
+.share-panel-header > :is(.share-panel-hint, .share-panel-error) { flex-basis: 100%; }
+
+.share-panel-title {
+  font-size: clamp(24px, 4vw, 34px);
+  line-height: 1.15;
   font-weight: 700;
+  letter-spacing: -.03em;
+  overflow-wrap: anywhere;
 }
 
-.share-panel-badge::before {
+.share-panel-event-metadata {
+  margin-top: 10px;
+  color: var(--ceo-muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.share-panel-event-metadata time { font-weight: 650; color: var(--ceo-text); }
+.share-panel-event-metadata > :not(:first-child) { border-inline-start: 1px solid var(--ceo-border); padding-inline-start: 12px; }
+
+.share-panel-status {
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.share-panel .share-panel-status .share-panel-switch {
+  position: relative;
+  min-width: 76px;
+  min-height: 44px;
+  padding: 6px 30px 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ceo-success);
+  color: light-dark(#fff, #102d20);
+  font: inherit;
+}
+
+.share-panel-switch::after {
   content: "";
-  width: 8px;
-  height: 8px;
+  position: absolute;
+  inset-inline-end: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: currentColor;
 }
 
-.share-panel-badge--open {
-  background: var(--ceo-success-bg);
-  color: var(--ceo-success);
+.share-panel .share-panel-status .share-panel-switch[aria-checked="false"] {
+  padding: 6px 12px 6px 30px;
+  background: var(--ceo-danger);
+  color: light-dark(#fff, #49171c);
 }
 
-.share-panel-badge--closed {
-  background: var(--ceo-border);
+.share-panel-switch[aria-checked="false"]::after { inset-inline: 8px auto; }
+
+.share-panel-cards {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+.share-panel-cards--attendance {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+
+.share-panel-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: clamp(16px, 3vw, 22px);
+  border: 1px solid var(--ceo-border);
+  border-radius: 14px;
+  background: var(--ceo-surface);
+}
+
+.share-panel-card h3 { font-size: 17px; font-weight: 650; }
+.share-panel-card > h3 + p { margin-top: -7px; }
+
+.share-panel-hint,
+.share-panel-note {
+  font-size: 13px;
   color: var(--ceo-muted);
 }
 
-.share-panel-field-label {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 14px;
-  font-weight: 600;
-}
+.share-panel-note { text-align: center; }
 
-.share-panel-link-row {
-  display: flex;
-  gap: 8px;
-}
-
-.share-panel-input {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  padding: 10px 12px;
+.share-panel-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 16px;
   border: 1px solid var(--ceo-border);
   border-radius: 10px;
   background: var(--ceo-raised);
-  color: var(--ceo-text);
-  font-size: 14px;
-  text-overflow: ellipsis;
 }
 
-.share-panel-input:focus-visible {
-  border-color: var(--ceo-accent);
-  outline: 3px solid var(--ceo-focus);
+.share-panel-qr { width: min(180px, 100%); }
+
+.share-panel-qr img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 5px;
+  background: #fff;
 }
+
+.share-panel-qr-placeholder {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 1px dashed var(--ceo-border);
+  border-radius: 10px;
+  color: var(--ceo-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.share-panel-stage--closed .share-panel-qr { opacity: .25; }
+
+.share-panel-qr-actions { justify-content: center; }
 
 .share-panel-button,
 .share-panel-link-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   min-height: 44px;
-  padding: 10px 16px;
+  padding: 8px 12px;
   border: 1px solid var(--ceo-border);
-  border-radius: 10px;
+  border-radius: 9px;
   background: var(--ceo-surface);
   color: var(--ceo-text);
   font-size: 14px;
   font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
 }
 
+.share-panel-link-button { text-decoration: none; }
 .share-panel-button:hover:enabled,
-.share-panel-link-button:hover {
-  background: var(--ceo-raised);
-}
+.share-panel-link-button:hover { background: var(--ceo-raised); }
 
-.share-panel-button:focus-visible,
-.share-panel-link-button:focus-visible {
+.share-panel :is(button, a, input, summary):focus-visible {
   outline: 3px solid var(--ceo-focus);
   outline-offset: 2px;
 }
 
-.share-panel-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.share-panel-button:disabled { opacity: .6; cursor: not-allowed; }
+
+.share-panel-options {
+  border-top: 1px solid var(--ceo-border);
+  padding-top: 10px;
+  font-size: 14px;
+  color: var(--ceo-muted);
 }
 
-.share-panel-button--primary {
-  border-color: var(--ceo-accent);
-  background: var(--ceo-accent);
-  color: var(--ceo-on-accent);
+.share-panel-options summary { width: fit-content; padding-block: 4px; cursor: pointer; }
+.share-panel-options > div { margin-top: 10px; }
+.share-panel-field-label { display: block; margin-bottom: 5px; }
+
+.share-panel-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--ceo-border);
+  border-radius: 8px;
+  background: var(--ceo-raised);
+  color: var(--ceo-text);
+  text-overflow: ellipsis;
 }
 
-.share-panel-button--primary:hover:enabled {
-  background: var(--ceo-accent);
-  filter: brightness(.95);
+.share-panel-attendance-count {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--ceo-raised);
 }
 
-.share-panel-button--danger {
-  border-color: var(--ceo-danger);
-  background: var(--ceo-danger-bg);
-  color: var(--ceo-danger);
-}
+.share-panel-attendance-count strong { margin-inline-end: 4px; font-size: 26px; }
+.share-panel-attendees { margin: 0; padding: 0; list-style: none; }
 
-.share-panel-button--danger:hover:enabled {
-  background: var(--ceo-danger-bg);
-}
-
-.share-panel-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.share-panel-qr {
+.share-panel-attendees li {
   display: grid;
-  justify-items: start;
-  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ceo-border);
+  overflow-wrap: anywhere;
 }
 
-.share-panel-qr img {
-  display: block;
-  width: 200px;
-  max-width: 100%;
-  height: auto;
-  padding: 12px;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  background: white;
-}
-
-.share-panel-qr-placeholder {
+.share-panel-avatar {
   display: grid;
   place-items: center;
-  width: 200px;
-  height: 200px;
-  border: 1px dashed var(--ceo-border);
-  border-radius: 12px;
-  color: var(--ceo-muted);
-  font-size: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ceo-raised);
+  color: var(--ceo-accent-text);
+  font-size: 12px;
+  font-weight: 650;
 }
+
+.share-panel-attendees small { display: block; }
+.share-panel-attendees small,
+.share-panel-attendees time { font-size: 12px; color: var(--ceo-muted); }
+.share-panel .share-panel-view-attendance { justify-self: start; color: var(--ceo-accent-text); }
 
 .share-panel-error {
   padding: 12px 14px;
@@ -179,48 +238,12 @@
   border-radius: 10px;
   background: var(--ceo-danger-bg);
   color: var(--ceo-danger);
-  font-size: 14px;
-  line-height: 1.5;
 }
-
-@media (max-width: 480px) {
-  .share-panel {
-    padding: 18px;
-  }
-
-  .share-panel-link-row {
-    flex-direction: column;
-  }
-
-  .share-panel-actions > * {
-    flex: 1 1 100%;
-  }
-}
-
-.share-panel { max-width: none; }
-
-.share-panel-stage {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  padding: clamp(18px, 4vw, 36px) 12px;
-  border-radius: 12px;
-  background: var(--ceo-raised);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.share-panel-stage .share-panel-title {
-  margin: 0;
-  font-size: clamp(28px, 5vw, 48px);
-  line-height: 1.08;
-}
-
-.share-panel-stage p { margin: 0; }
-.share-panel-stage .share-panel-qr { width: min(320px, 100%); }
-.share-panel-stage .share-panel-qr img { width: 100%; max-width: none; }
 
 .share-panel-presentation {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
   max-width: none;
@@ -228,12 +251,21 @@
   margin: 0;
   padding: clamp(12px, 3vw, 28px);
   border: 0;
+  overflow: auto;
   background: var(--ceo-raised);
   color: var(--ceo-text);
-  overflow: auto;
 }
 
-.share-panel-presentation[open] { display: grid; align-content: start; gap: 8px; }
+.share-panel-presentation[open] { display: grid; align-content: start; gap: 12px; }
 .share-panel-presentation > button { justify-self: end; }
+.share-panel-presentation-stage { display: grid; place-items: center; gap: 12px; text-align: center; }
+.share-panel-presentation-stage .share-panel-event-metadata { justify-content: center; margin-top: 0; }
 .share-panel-presentation .share-panel-qr { width: min(460px, 100%, 57dvh); }
-.share-panel-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .share-panel-status { width: 100%; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--ceo-border); }
+  .share-panel-qr-actions > button { flex: 1 1 auto; }
+  .share-panel .share-panel-view-attendance { width: 100%; }
+  .share-panel-cards--attendance { grid-template-columns: minmax(0, 1fr); }
+  .share-panel-event-metadata > :not(:first-child) { border: 0; padding: 0; }
+}

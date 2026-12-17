@@ -1,20 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { getSupabase } from "../lib/supabase";
+import { ATTENDANCE_REFRESH_INTERVAL, loadEventAttendance, type Attendee } from "../lib/eventAttendance";
 import { manageOfficerAttendance, type AttendanceAction } from "../lib/officerAttendance";
 import AttendanceRoster from "./AttendanceRoster";
 import AddAttendanceAttendee from "./AddAttendanceAttendee";
 import "./EventAttendance.css";
 
 const PAGE_SIZE = 25;
-const REFRESH_INTERVAL = 15000;
-
-type Attendee = {
-  attendance_id: string;
-  guest_name: string | null;
-  check_in_method: "public" | "officer";
-  check_in_time: string;
-  member: { name: string } | null;
-};
 
 type Result = { page: number; attempt: number } & (
   { rows: Attendee[]; count: number } | { error: true }
@@ -47,20 +38,12 @@ export default function EventAttendance({ organizationId, eventId, onAttendanceC
     let hasData = false;
     async function load() {
       try {
-        const { data, count, error } = await getSupabase().from("attendance")
-          .select("attendance_id, check_in_time, guest_name, check_in_method, member:members!attendance_member_same_club(name)", { count: "exact" })
-          .eq("organization_id", organizationId)
-          .eq("event_id", eventId)
-          .is("voided_at", null)
-          .order("check_in_time")
-          .order("attendance_id")
-          .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
-          .abortSignal(controller.signal)
-          .returns<Attendee[]>();
-        if (error || data === null || count === null) throw new Error("Attendance unavailable");
+        const attendance = await loadEventAttendance(organizationId, eventId, {
+          offset: page * PAGE_SIZE, limit: PAGE_SIZE, signal: controller.signal,
+        });
         if (controller.signal.aborted) return;
         hasData = true;
-        setResult({ page, attempt, rows: data, count });
+        setResult({ page, attempt, ...attendance });
         setRefreshFailed(false);
         setRevision(value => value + 1);
       } catch {
@@ -72,7 +55,7 @@ export default function EventAttendance({ organizationId, eventId, onAttendanceC
           timer = window.setTimeout(() => {
             if (document.visibilityState === "visible") void load();
             else document.addEventListener("visibilitychange", loadWhenVisible);
-          }, REFRESH_INTERVAL);
+          }, ATTENDANCE_REFRESH_INTERVAL);
         }
       }
     }
