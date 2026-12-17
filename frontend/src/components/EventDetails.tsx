@@ -9,7 +9,7 @@ import "./EventDetails.css";
 export type EventDetailsEvent = Pick<CeoEvent, "event_id" | "event_name" | "starts_at">
   & Partial<Pick<CeoEvent, "event_type" | "location" | "description" | "ends_at">>;
 
-export default function EventDetails({ event, organizationId, attendanceOnly = false, onClose }: { event: EventDetailsEvent; organizationId: string; attendanceOnly?: boolean; onClose: () => void }) {
+export default function EventDetails({ event, organizationId, identifierLabel, attendanceOnly = false, onAttendanceChanged, onClose }: { event: EventDetailsEvent; organizationId: string; identifierLabel: string; attendanceOnly?: boolean; onAttendanceChanged?: () => void; onClose: () => void }) {
  const dialog = useRef<HTMLDialogElement>(null);
  const titleId = useId();
  const [closing, setClosing] = useState(false);
@@ -55,11 +55,13 @@ export default function EventDetails({ event, organizationId, attendanceOnly = f
   finally{setBusy(false);}
  }
  return <dialog ref={dialog} className={`event-details${attendanceOnly ? " event-details--attendance" : ""}${closing ? " is-closing" : ""}`} aria-labelledby={titleId} onCancel={event=>{event.preventDefault();close();}}>
-  <header><h2 id={titleId}>{event.event_name}</h2><button type="button" autoFocus aria-label="Close event details" onClick={close}>×</button></header>
-  <p>{formatEventTime(event, true)}{event.event_type ? ` · ${event.event_type}` : ""}</p>
+  <header><div>{attendanceOnly && <p className="event-attendance-context">Event attendance</p>}<h2 id={titleId}>{event.event_name}</h2>
+   {attendanceOnly && <p>{formatEventTime(event, true)}</p>}
+  </div><button type="button" autoFocus aria-label="Close event details" onClick={close}>×</button></header>
+  {!attendanceOnly && <p>{formatEventTime(event, true)}{event.event_type ? ` · ${event.event_type}` : ""}</p>}
   {!attendanceOnly && event.location && <p>{event.location}</p>}
   {!attendanceOnly && event.description && <p className="event-details-description">{event.description}</p>}
-  <EventAttendance key={event.event_id} organizationId={organizationId} eventId={event.event_id} />
+  <EventAttendance key={event.event_id} organizationId={organizationId} eventId={event.event_id} showManualEntry={attendanceOnly} onAttendanceChanged={onAttendanceChanged} identifierLabel={identifierLabel} />
   {!attendanceOnly && <section aria-labelledby={`${titleId}-reports`}><h3 id={`${titleId}-reports`}>Purchase reports &amp; documents</h3>
    {!current ? <p role="status">Loading documents…</p> : current.error ? <div><p role="alert">{current.error}</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>Retry documents</button></div> : !current.reports.length ? <p>No purchase reports linked to this event yet.</p> : <ul className="event-document-list">{current.reports.map(report=><li key={report.id}><button className="event-document-title" type="button" aria-expanded={selected?.id===report.id} onClick={()=>{setSelected(selected?.id===report.id ? null : report);setError("");}}>{report.title}</button><small>{report.filename} · {report.uploader} · {report.date}</small>{selected?.id===report.id && <div className="event-document-content">{report.notes && <p>{report.notes}</p>}<button type="button" disabled={busy} onClick={()=>void download(report)}>{busy ? "Downloading…" : "Download document"}</button></div>}</li>)}</ul>}
    {error && <p role="alert">{error}</p>}
