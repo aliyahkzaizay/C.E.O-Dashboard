@@ -25,7 +25,7 @@ type RowActionsProps = {
   event: CeoEvent;
   disabled: boolean;
   onEdit: () => void;
-  onCheckIn: () => void;
+  onCheckIn?: () => void;
   onArchive: () => void;
   onDelete: () => void;
 };
@@ -58,7 +58,7 @@ function EventRowActions({ event, disabled, onEdit, onCheckIn, onArchive, onDele
     <div ref={popover} id={id} popover="auto" className="event-action-popover" aria-label={`Actions for ${event.event_name}`}>
       {!event.archived_at && <>
         <button type="button" onClick={() => { close(); onEdit(); }}>Edit event</button>
-        {canManageCheckIn(event) && (
+        {onCheckIn && canManageCheckIn(event) && (
           <button type="button" onClick={() => { close(); onCheckIn(); }}>Manage check-in</button>
         )}
       </>}
@@ -142,6 +142,17 @@ export default function Events({ club, initialEvent, onCheckIn }: {
     }, term ? 250 : 0);
     return () => { active = false; window.clearTimeout(timer); controller.abort(); };
   }, [club.organization_id, offset, key, showArchived, period, term, semester]);
+
+  useEffect(() => {
+    if (period !== "upcoming" || !data?.items.length) return;
+    const now = Date.now();
+    const nextEnd = Math.min(...data.items
+      .map(event => Date.parse(event.ends_at ?? event.starts_at))
+      .filter(end => end > now));
+    if (!Number.isFinite(nextEnd)) return;
+    const timer = window.setTimeout(() => setAttempt(value => value + 1), Math.min(nextEnd - now + 100, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [data, period]);
 
   function closeForm() { setAdding(false); setEditing(null); addButton.current?.focus(); }
 
@@ -240,6 +251,9 @@ export default function Events({ club, initialEvent, onCheckIn }: {
               {data.items.map(event => {
                 const status = eventDateStatus(event, now);
                 const starts = new Date(event.starts_at);
+                const hasEnded = Date.parse(event.ends_at ?? event.starts_at) <= now;
+                const inProgress = event.status === "scheduled" && !event.archived_at
+                  && starts.getTime() <= now && !hasEnded;
                 return <li className="event-list-row" key={event.event_id}>
                   <time className="event-date-tile" dateTime={event.starts_at}
                     aria-label={starts.toLocaleDateString(undefined, { dateStyle: "long", timeZone: EVENT_TIME_ZONE })}>
@@ -269,16 +283,21 @@ export default function Events({ club, initialEvent, onCheckIn }: {
                     </div>
                   </div>
                   <div className="event-row-actions">
-                    {(event.check_in_open || status === "Cancelled" || status === "Archived") && <div className="event-status-badges">
+                    {(event.check_in_open || inProgress || status === "Cancelled" || status === "Archived") && <div className="event-status-badges">
                       <span className={`event-badge ${event.check_in_open ? "open" : status.toLowerCase()}`}>
-                        {event.check_in_open ? "Check-in open" : status}
+                        {event.check_in_open ? "Check-in open" : inProgress ? "In progress" : status}
                       </span>
                     </div>}
-                    <button type="button" className="event-attendance-link" aria-label={`View attendance for ${event.event_name}`}
-                      onClick={() => setViewing({ event, attendanceOnly: true })}>Attendance</button>
+                    {hasEnded ? (
+                      <button type="button" className="event-row-action-link" aria-label={`View attendance for ${event.event_name}`}
+                        onClick={() => setViewing({ event, attendanceOnly: true })}>View attendance</button>
+                    ) : canManageCheckIn(event) && (
+                      <button type="button" className="event-row-action-link" aria-label={`Manage check-in for ${event.event_name}`}
+                        onClick={() => onCheckIn(event.event_id)}>Manage check-in</button>
+                    )}
                     <EventRowActions event={event} disabled={!!busyId || adding || !!editing}
                       onEdit={() => { setAdding(false); setEditing(event); setNotice(""); }}
-                      onCheckIn={() => onCheckIn(event.event_id)}
+                      onCheckIn={hasEnded ? () => onCheckIn(event.event_id) : undefined}
                       onArchive={() => { void removeEvent(event, false); }}
                       onDelete={() => { void removeEvent(event, true); }} />
                   </div>

@@ -1,5 +1,6 @@
 """Exercise event routes against simulated Supabase; no live data is changed."""
 import json
+from datetime import datetime
 
 import httpx
 import pytest
@@ -267,14 +268,19 @@ def test_upcoming_filters_before_pagination(upstream, include_archived):
 
 
 @pytest.mark.parametrize(("period", "boundary", "order"), [
-    ("upcoming", "gte.", "starts_at.asc,event_id.asc"),
-    ("past", "lt.", "starts_at.desc,event_id.asc"),
+    ("upcoming", "gt", "starts_at.asc,event_id.asc"),
+    ("past", "lte", "starts_at.desc,event_id.asc"),
 ])
 def test_event_period_filters_before_pagination(upstream, period, boundary, order):
     response = call(path=f"/api/events?period={period}&limit=3&offset=3")
     assert response.status_code == 200
     params = upstream["requests"][-1].url.params
-    assert params["starts_at"].startswith(boundary)
+    prefix = f"(or(ends_at.{boundary}."
+    assert params["and"].startswith(prefix)
+    timestamp = params["and"][len(prefix):].split(",", 1)[0]
+    datetime.fromisoformat(timestamp)
+    assert params["and"] == f"(or(ends_at.{boundary}.{timestamp},and(ends_at.is.null,starts_at.{boundary}.{timestamp})))"
+    assert "starts_at" not in params
     assert params["order"] == order
     assert params["archived_at"] == "is.null"
     assert params["offset"] == "3"
@@ -289,8 +295,9 @@ def test_event_search_and_semester_combine_with_period(upstream, semester, bound
     response = call(path=f"/api/events?period=past&semester={semester}&search=Arts%2C%20Inc.&offset=3")
     assert response.status_code == 200
     params = upstream["requests"][-1].url.params
-    assert params["and"] == bounds
-    assert params["starts_at"].startswith("lt.")
+    assert params["and"].startswith("(or(ends_at.lte.")
+    assert params["and"].endswith("," + bounds[1:])
+    assert "starts_at" not in params
     assert params["offset"] == "3"
     assert params["or"] == (
         '(event_name.imatch."(?iq)Arts, Inc.",location.imatch."(?iq)Arts, Inc.",'

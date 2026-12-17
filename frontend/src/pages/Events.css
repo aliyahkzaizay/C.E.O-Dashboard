@@ -232,7 +232,7 @@
   flex: none;
 }
 
-.events-page .event-attendance-link {
+.events-page .event-row-action-link {
   color: var(--ceo-accent-text);
 }
 

@@ -95,13 +95,16 @@ async def list_events(client, org_id: UUID, include_archived: bool, limit: int, 
               "order": "starts_at.desc,event_id.asc", "limit": str(limit), "offset": str(offset)}
     if not include_archived or upcoming:
         params["archived_at"] = "is.null"
+    date_filters = []
     if upcoming:
         # Filter in storage before pagination so the nearest events are not missed.
         params.update(status="eq.scheduled", starts_at=f"gte.{datetime.now(timezone.utc).isoformat()}",
                       order="starts_at.asc,event_id.asc")
     elif period:
         now = datetime.now(timezone.utc).isoformat()
-        params["starts_at"] = f"{'gte' if period == 'upcoming' else 'lt'}.{now}"
+        comparison = "gt" if period == "upcoming" else "lte"
+        # Events with no end time use their start as the period boundary.
+        date_filters.append(f"or(ends_at.{comparison}.{now},and(ends_at.is.null,starts_at.{comparison}.{now}))")
         if period == "upcoming":
             params["order"] = "starts_at.asc,event_id.asc"
     if any(ord(char) < 32 for char in search):
@@ -112,7 +115,6 @@ async def list_events(client, org_id: UUID, include_archived: bool, limit: int, 
         params["or"] = "(" + ",".join(
             f'{field}.imatch."{pattern}"' for field in ("event_name", "location", "event_type")
         ) + ")"
-    date_filters = []
     zone = ZoneInfo(DEFAULT_TIMEZONE)
     if semester:
         season, year_text = semester.split("-")
