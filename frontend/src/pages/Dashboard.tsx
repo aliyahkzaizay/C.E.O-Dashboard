@@ -18,7 +18,7 @@ import "./Dashboard.css";
 import Members from "./Members";
 import Home from "./Home";
 import Finance from "./Finance";
-import Events from "./Events";
+import Events, { type EventsReturnState } from "./Events";
 import EventCheckIn from "./EventCheckIn";
 import type { CeoEvent } from "../lib/events";
 
@@ -32,6 +32,11 @@ type DashboardProps = {
 
 type DashboardView = DashboardNavView | "events";
 const invitationAcceptedMessage = "Invitation accepted. Your club is now available.";
+
+type EventsHistoryState = {
+  eventsReturn?: EventsReturnState;
+  checkInOrigin?: { clubId: string; eventId: string };
+};
 
 /** Displays Home, club creation, invitation acceptance, or account settings in the shared layout. */
 export default function Dashboard({ userId, email, fullName, accountCreatedAt, onSignOut, isSigningOut, error, pendingInvitation, onClearInvitation }: DashboardProps) {
@@ -47,6 +52,9 @@ export default function Dashboard({ userId, email, fullName, accountCreatedAt, o
   const selectedClub = clubs.find(club => club.organization_id === selectedId) ?? clubs[0];
   const { photoUrl, refreshPhoto } = useClubPhoto(selectedClub?.organization_id);
   const activeView: DashboardView = pendingInvitation ? "join" : (view as DashboardView);
+  const eventsHistory = window.history.state as EventsHistoryState | null;
+  const eventsReturn = selectedClub && eventsHistory?.eventsReturn?.clubId === selectedClub.organization_id
+    ? eventsHistory.eventsReturn : undefined;
 
   // Browser history restores pages, not unfinished forms or transient notices.
   useEffect(() => {
@@ -63,7 +71,23 @@ export default function Dashboard({ userId, email, fullName, accountCreatedAt, o
     return () => window.clearTimeout(timeout);
   }, [message]);
 
-  function show(next: DashboardView, clubId = selectedClub?.organization_id ?? null, eventId: string | null = null) { onClearInvitation(); navigate(next as DashboardNavView, clubId, eventId); setMessage(""); setMemberFormOpen(false); setEventToEdit(null); setFocusInvitations(false); }
+  function show(next: DashboardView, clubId = selectedClub?.organization_id ?? null, eventId: string | null = null, historyState: EventsHistoryState | null = null) { onClearInvitation(); navigate(next as DashboardNavView, clubId, eventId, historyState); setMessage(""); setMemberFormOpen(false); setEventToEdit(null); setFocusInvitations(false); }
+
+  function openCheckIn(state: EventsReturnState) {
+    window.history.replaceState({ ...window.history.state, eventsReturn: state }, "");
+    show("events", state.clubId, state.eventId, {
+      checkInOrigin: { clubId: state.clubId, eventId: state.eventId },
+    });
+  }
+
+  function backToEvents() {
+    const origin = eventsHistory?.checkInOrigin;
+    if (origin && origin.clubId === selectedClub?.organization_id && origin.eventId === checkInEventId) {
+      window.history.back();
+    } else {
+      show("events");
+    }
+  }
   function joined(id: string) {
     show("home", id);
     setMessage(invitationAcceptedMessage); retry();
@@ -100,9 +124,9 @@ export default function Dashboard({ userId, email, fullName, accountCreatedAt, o
         isLoading ? <p role="status">Loading your clubs…</p> : clubsError ? <section className="dashboard-welcome"><p role="alert">{clubsError}</p><button className="club-retry" onClick={retry}>Retry</button></section> : selectedClub ? (checkInEventId
           ? <EventCheckIn key={`${selectedClub.organization_id}:${checkInEventId}`} organizationId={selectedClub.organization_id} eventId={checkInEventId}
               identifierLabel={selectedClub.matching_method === "external_id" ? selectedClub.member_identifier_label : "External member ID"}
-              onBack={() => show("events")} />
+              onBack={backToEvents} />
           : <Events key={selectedClub.organization_id} club={selectedClub} initialEvent={eventToEdit}
-              onCheckIn={eventId => { show("events", selectedClub.organization_id, eventId); }} />) : <section className="dashboard-welcome"><h2>Select a club to view events</h2><p>Create a club or accept an invitation to get started.</p><div className="welcome-club-actions"><button onClick={() => show("create")}>Create a club</button><button onClick={() => show("join")}>Join a club</button></div></section>
+              returnState={eventsReturn} onCheckIn={openCheckIn} />) : <section className="dashboard-welcome"><h2>Select a club to view events</h2><p>Create a club or accept an invitation to get started.</p><div className="welcome-club-actions"><button onClick={() => show("create")}>Create a club</button><button onClick={() => show("join")}>Join a club</button></div></section>
       ) : activeView === "create" ? (
         <CreateClubForm onCancel={() => show("home")} onCreated={(id, photoFailed) => {
           show("home", id);
