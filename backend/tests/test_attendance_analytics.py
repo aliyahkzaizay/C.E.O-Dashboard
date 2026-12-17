@@ -58,6 +58,8 @@ def analytics_api():
             assert "starts_at.lte." in request.url.params["event.and"]
             assert request.url.params["event.status"] == "eq.scheduled"
             rows = [{"event_id": FIRST, "member_id": USER}]
+            if state.get("guest") and "member_id" not in request.url.params:
+                rows.append({"event_id": FIRST, "member_id": None, "attendance_id": SECOND})
         return httpx.Response(200, json=rows, headers={"Content-Range": f"0-{len(rows) - 1}/{len(rows)}"})
 
     async def database():
@@ -90,6 +92,21 @@ def test_non_officer_cannot_read_attendance(analytics_api):
     state["role"] = None
     assert client.get(URL, headers=HEADERS).status_code == 404
     assert state["calls"] == ["/auth/v1/user", "/rest/v1/organization_users"]
+
+
+def test_guests_count_for_the_event_without_becoming_roster_members(analytics_api, monkeypatch):
+    client, state = analytics_api
+    state.update(guest=True, threshold=50)
+    response = client.get(URL, headers=HEADERS)
+    assert response.status_code == 200
+    assert response.json()["events"][0]["attendees"] == 2
+
+    period = ReportingPeriod(date(2026, 9, 1), date(2026, 11, 1))
+    monkeypatch.setattr(attendance_analytics, "reporting_period",
+                        lambda: (period, datetime(2026, 11, 1, tzinfo=timezone.utc)))
+    engagement = client.get("/api/analytics/engagement", headers=HEADERS)
+    assert engagement.status_code == 200
+    assert len(engagement.json()["members"]) == 3
 
 
 def test_invalid_period_is_rejected(analytics_api):

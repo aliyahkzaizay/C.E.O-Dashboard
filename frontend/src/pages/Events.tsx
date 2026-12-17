@@ -131,7 +131,7 @@ export default function Events({ club, initialEvent, onCheckIn }: {
   const now = useEventClock();
 
   return <div className="events-page">
-    {viewing && <EventDetails key={viewing.event.event_id} event={data?.items.find(item=>item.event_id===viewing.event.event_id) ?? viewing.event} attendanceOnly={viewing.attendanceOnly} organizationId={club.organization_id} onClose={()=>setViewing(null)} />}
+    {viewing && <EventDetails key={viewing.event.event_id} event={data?.items.find(item=>item.event_id===viewing.event.event_id) ?? viewing.event} attendanceOnly={viewing.attendanceOnly} organizationId={club.organization_id} identifierLabel={club.matching_method === "external_id" ? club.member_identifier_label : "External member ID"} onAttendanceChanged={() => { invalidateDashboard("attendance", "engagement", "memberCount"); setAttempt(value => value + 1); }} onClose={()=>setViewing(null)} />}
     <EventAttendanceChart clubId={club.organization_id} revision={attempt}
       onAttendance={event => setViewing({ event, attendanceOnly: true })} />
     <section className="events-card" aria-labelledby="events-heading">
