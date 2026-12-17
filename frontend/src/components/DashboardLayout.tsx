@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import Sidebar from "./Sidebar";
 import type { ClubSelectorProps } from "./Sidebar";
 import "./DashboardLayout.css";
@@ -8,6 +8,8 @@ type DashboardLayoutProps = {
   clubSelector: ClubSelectorProps;
   title: string;
   overview?: ReactNode;
+  pageActionsRef?: Ref<HTMLDivElement>;
+  showClock?: boolean;
   notifications: ReactNode;
   onSignOut: () => Promise<void>;
   isSigningOut: boolean;
@@ -20,7 +22,7 @@ type DashboardLayoutProps = {
  * @returns The shared layout surrounding the current page's content.
  */
 export default function DashboardLayout({
-  title, overview, notifications, onSignOut, isSigningOut, children, clubSelector,
+  title, overview, pageActionsRef, showClock = true, notifications, onSignOut, isSigningOut, children, clubSelector,
 }: DashboardLayoutProps) {
     const [now, setNow] = useState(() => new Date());
 
@@ -43,14 +45,18 @@ export default function DashboardLayout({
     <main className="dashboard-page">
       <Sidebar {...clubSelector} onSignOut={onSignOut} isSigningOut={isSigningOut} />
       <div className="dashboard-content">
-<header className={overview ? "dashboard-home-header" : undefined}>
+          <header className={overview ? "dashboard-home-header" : pageActionsRef ? "dashboard-page-action-header" : undefined}>
             <div className="dashboard-heading">
-              <h1>{title}</h1>
-              <time className="dashboard-clock" dateTime={now.toISOString()}>
+              <h1 id={pageActionsRef ? "events-page-title" : undefined} tabIndex={pageActionsRef ? -1 : undefined}>{title}</h1>
+              {showClock && <time className="dashboard-clock" dateTime={now.toISOString()}>
                 {dateLabel}
-              </time>
+              </time>}
             </div>
-            <div className="dashboard-header-actions">{overview}{notifications}</div>
+            <div className="dashboard-header-actions">
+              {overview}
+              {pageActionsRef && <div ref={pageActionsRef} />}
+              {notifications}
+            </div>
           </header>
         <div className="dashboard-view" key={clubSelector.activeView}>
           {children}

@@ -51,35 +51,54 @@
 
 .share-panel .share-panel-status .share-panel-switch {
   position: relative;
-  min-width: 76px;
+  width: 76px;
   min-height: 44px;
-  padding: 6px 30px 6px 12px;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: var(--ceo-success);
   color: light-dark(#fff, #102d20);
   font: inherit;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .share-panel-switch::after {
   content: "";
   position: absolute;
-  inset-inline-end: 8px;
+  inset-inline-start: calc(100% - 26px);
   top: 50%;
   transform: translateY(-50%);
   width: 18px;
   height: 18px;
   border-radius: 50%;
   background: currentColor;
+  transition: inset-inline-start 160ms cubic-bezier(.25, .85, .35, 1.12);
 }
 
 .share-panel .share-panel-status .share-panel-switch[aria-checked="false"] {
-  padding: 6px 12px 6px 30px;
   background: var(--ceo-danger);
   color: light-dark(#fff, #49171c);
 }
 
-.share-panel-switch[aria-checked="false"]::after { inset-inline: 8px auto; }
+.share-panel-switch[aria-checked="false"]::after { inset-inline-start: 8px; }
+
+.share-panel-switch :is(.share-panel-switch-on, .share-panel-switch-off) {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  transition: opacity 90ms ease;
+}
+
+.share-panel-switch-on { inset-inline-start: 12px; }
+.share-panel-switch-off { inset-inline-end: 12px; }
+.share-panel-switch[aria-checked="true"] .share-panel-switch-off,
+.share-panel-switch[aria-checked="false"] .share-panel-switch-on { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .share-panel .share-panel-status .share-panel-switch,
+  .share-panel-switch::after,
+  .share-panel-switch :is(.share-panel-switch-on, .share-panel-switch-off) { transition: none; }
+}
 
 .share-panel-cards {
   display: grid;

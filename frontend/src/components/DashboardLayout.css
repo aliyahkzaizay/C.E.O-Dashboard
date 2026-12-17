@@ -330,7 +330,7 @@
   gap: 10px;
 }
 
-.dashboard-content > .dashboard-home-header h1 {
+.dashboard-content > :is(.dashboard-home-header, .dashboard-page-action-header) h1 {
   font-size: clamp(25px, 3vw, 32px);
 }
 

@@ -1,6 +1,7 @@
 import { useInvalidateDashboardData } from "../hooks/useDashboardData";
 import { useEventClock } from "../hooks/useEventClock";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { academicYearLabel, currentAcademicStartYear, loadClubAcademicStartYear } from "../lib/academicYear";
 import type { Club } from "../hooks/useClubs";
 import { deleteEvent, eventAction, eventDateStatus, listEvents } from "../lib/events";
@@ -85,9 +86,10 @@ function EventRowActions({ event, disabled, onEdit, onCheckIn, onArchive, onDele
 }
 
 /** Display only the selected club's events; parent keys this page by club ID. */
-export default function Events({ club, initialEvent, returnState, onCheckIn }: {
+export default function Events({ club, initialEvent, headerActions, returnState, onCheckIn }: {
   club: Club;
   initialEvent?: CeoEvent | null;
+  headerActions: HTMLDivElement | null;
   returnState?: EventsReturnState;
   onCheckIn: (state: EventsReturnState) => void;
 }) {
@@ -114,6 +116,8 @@ export default function Events({ club, initialEvent, returnState, onCheckIn }: {
   const [actionError, setActionError] = useState("");
   const actionInFlight = useRef(false);
   const addButton = useRef<HTMLButtonElement>(null);
+  const bottomLink = useRef<HTMLAnchorElement>(null);
+  const [atBottom, setAtBottom] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
   const pendingReturn = useRef(returnState);
 
@@ -121,6 +125,14 @@ export default function Events({ club, initialEvent, returnState, onCheckIn }: {
   const current = result?.key === key ? result : null;
   const data = current?.data;
   const loading = !current;
+
+  useEffect(() => {
+    const link = bottomLink.current;
+    if (!link) return;
+    const observer = new IntersectionObserver(([entry]) => setAtBottom(entry.isIntersecting), { threshold: 0.25 });
+    observer.observe(link);
+    return () => observer.disconnect();
+  }, []);
 
   useLayoutEffect(() => {
     const state = pendingReturn.current;
@@ -133,7 +145,7 @@ export default function Events({ club, initialEvent, returnState, onCheckIn }: {
       const focusTarget = row?.querySelector<HTMLElement>("[data-manage-check-in]")
         ?? row?.querySelector<HTMLElement>(".event-row-action-link")
         ?? row?.querySelector<HTMLElement>(".event-title-link")
-        ?? page.querySelector<HTMLElement>("#events-heading");
+        ?? page.querySelector<HTMLElement>('.events-periods button[aria-pressed="true"]');
 
       focusTarget?.focus({ preventScroll: true });
       view?.scrollTo({ top: state.viewScrollTop, behavior: "instant" });
@@ -237,6 +249,13 @@ export default function Events({ club, initialEvent, returnState, onCheckIn }: {
   const checkInEvent = viewing && !viewing.attendanceOnly ? listedEvent ?? viewing.event : null;
 
   return <div className="events-page" ref={pageRef}>
+    {headerActions && createPortal(
+      <button ref={addButton} className="events-create-button" type="button" disabled={!!editing || !!busyId}
+        aria-haspopup="dialog" onClick={() => { setEditing(null); setAdding(true); setNotice(""); }}>
+        <span aria-hidden="true">+</span> Create event
+      </button>,
+      headerActions,
+    )}
     {viewing && <EventDetails key={viewing.event.event_id} event={listedEvent ?? viewing.event}
       attendanceOnly={viewing.attendanceOnly} organizationId={club.organization_id}
       identifierLabel={club.matching_method === "external_id" ? club.member_identifier_label : "External member ID"}
@@ -246,39 +265,18 @@ export default function Events({ club, initialEvent, returnState, onCheckIn }: {
         openCheckIn(checkInEvent.event_id);
       } : undefined}
       onClose={() => setViewing(null)} />}
-    <EventAttendanceChart clubId={club.organization_id} revision={attempt}
-      onAttendance={event => setViewing({ event, attendanceOnly: true })} />
-    <section className="events-card" aria-labelledby="events-heading">
-      <div className="events-heading">
-        <div><h2 id="events-heading" tabIndex={-1}>Club events</h2><p>{club.organization_name}</p></div>
-        <div className="events-toolbar">
-          <label className="events-archive-filter"><input type="checkbox" checked={showArchived} onChange={e => { setShowArchived(e.target.checked); setOffset(0); }} /> Show archived</label>
-          <button ref={addButton} className="event-primary" type="button" disabled={!!editing || !!busyId} aria-haspopup="dialog" onClick={() => { setEditing(null); setAdding(true); setNotice(""); }}><span aria-hidden="true">+</span> Create event</button>
+    <section className="events-card" aria-label="Event list">
+      <div className="events-list-controls">
+        <div className="events-periods" role="group" aria-label="Event time period">
+          {(["upcoming", "past"] as const).map(option => (
+            <button key={option} type="button" aria-pressed={period === option}
+              onClick={() => { if (period !== option) { setPeriod(option); setOffset(0); } }}>
+              {option === "upcoming" ? "Upcoming" : "Past"}
+              {current?.counts && <span className="events-period-count">{current.counts[option]}</span>}
+            </button>
+          ))}
         </div>
-      </div>
-
-      <div className="events-shared-filters">
-        <label className="events-semester">
-          <span className="events-sr-only">Semester</span>
-          <select value={season} disabled={academicYear === undefined}
-            onChange={event => { setSeason(event.target.value); setOffset(0); }}>
-            <option value="all">All terms{academicYear !== undefined && ` · ${academicYearLabel(academicYear)}`}</option>
-            {academicYear !== undefined && <>
-              <option value="fall">Fall {academicYear}</option>
-              <option value="spring">Spring {academicYear + 1}</option>
-            </>}
-          </select>
-        </label>
-      </div>
-
-      <div className="events-periods" role="group" aria-label="Event time period">
-        {(["upcoming", "past"] as const).map(option => (
-          <button key={option} type="button" aria-pressed={period === option}
-            onClick={() => { if (period !== option) { setPeriod(option); setOffset(0); } }}>
-            {option === "upcoming" ? "Upcoming" : "Past"}
-            {current?.counts && <span className="events-period-count">{current.counts[option]}</span>}
-          </button>
-        ))}
+        <label className="events-archive-filter"><input type="checkbox" checked={showArchived} onChange={e => { setShowArchived(e.target.checked); setOffset(0); }} /> Show archived</label>
       </div>
 
       <div className="events-filters">
@@ -290,6 +288,17 @@ export default function Events({ club, initialEvent, returnState, onCheckIn }: {
           </svg>
           <input type="search" placeholder="Search events" value={search} maxLength={100}
             onChange={event => { setSearch(event.target.value); setOffset(0); }} />
+        </label>
+        <label className="events-semester">
+          <span className="events-sr-only">Semester</span>
+          <select value={season} disabled={academicYear === undefined}
+            onChange={event => { setSeason(event.target.value); setOffset(0); }}>
+            <option value="all">All terms{academicYear !== undefined && ` · ${academicYearLabel(academicYear)}`}</option>
+            {academicYear !== undefined && <>
+              <option value="fall">Fall {academicYear}</option>
+              <option value="spring">Spring {academicYear + 1}</option>
+            </>}
+          </select>
         </label>
       </div>
 
@@ -380,5 +389,22 @@ export default function Events({ club, initialEvent, returnState, onCheckIn }: {
           onEvent={event => setViewing({ event })} />
       </section>
     )}
+    <EventAttendanceChart clubId={club.organization_id} revision={attempt}
+      onAttendance={event => setViewing({ event, attendanceOnly: true })} />
+    <div className="events-scroll-footer">
+      <a ref={bottomLink} href="#events-page-title" aria-label="Scroll to top"
+        className={`events-scroll-top${atBottom ? " is-visible" : ""}`}
+        onClick={event => {
+          if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+          const title = document.getElementById("events-page-title");
+          if (!title) return;
+          event.preventDefault();
+          title.focus({ preventScroll: true });
+          const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+          const view = pageRef.current?.closest<HTMLElement>(".dashboard-view");
+          if (view && getComputedStyle(view).overflowY === "auto") view.scrollTo({ top: 0, behavior });
+          else title.scrollIntoView({ block: "start", behavior });
+        }}><span aria-hidden="true">↑</span></a>
+    </div>
   </div>;
 }

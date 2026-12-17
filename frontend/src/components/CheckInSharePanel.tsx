@@ -34,7 +34,9 @@ export default function CheckInSharePanel({ token, eventName, eventMetadata, att
   const current = qrState?.url === url ? qrState : null
   const qr = current?.data ?? null
   const qrFailed = !!current && current.data === null
-  const [saving, setSaving] = useState(false)
+  const [pendingOpen, setPendingOpen] = useState<boolean | null>(null)
+  const saving = pendingOpen !== null
+  const displayedOpen = pendingOpen ?? isOpen
   const [error, setError] = useState<{ action: 'copy' | 'toggle'; message: string } | null>(null)
   const [copied, setCopied] = useState(false)
   const copyTimer = useRef<number | undefined>(undefined)
@@ -75,14 +77,16 @@ export default function CheckInSharePanel({ token, eventName, eventMetadata, att
   }
 
   async function toggle() {
-    setSaving(true)
+    if (saving || (!canToggle && !isOpen)) return
+    const nextOpen = !isOpen
+    setPendingOpen(nextOpen)
     setError(null)
     try {
-      await onSetOpen(!isOpen) // the parent changes isOpen only after the backend confirms
+      await onSetOpen(nextOpen)
     } catch (err) {
       setError({ action: 'toggle', message: err instanceof Error && err.message ? err.message : 'Could not update check-in. Please try again.' })
     } finally {
-      setSaving(false)
+      setPendingOpen(null)
     }
   }
 
@@ -102,10 +106,11 @@ export default function CheckInSharePanel({ token, eventName, eventMetadata, att
         <div className="share-panel-status">
           <span id={switchLabel}>Check-in</span>
           <button type="button" className="share-panel-switch" role="switch"
-            aria-labelledby={switchLabel} aria-checked={isOpen} aria-busy={saving}
+            aria-labelledby={switchLabel} aria-checked={displayedOpen} aria-busy={saving}
             aria-describedby={unavailable && disabledReason ? switchHint : undefined}
-            onClick={toggle} disabled={saving || unavailable}>
-            <span aria-hidden="true">{isOpen ? 'On' : 'Off'}</span>
+            onClick={toggle} disabled={unavailable}>
+            <span className="share-panel-switch-on" aria-hidden="true">On</span>
+            <span className="share-panel-switch-off" aria-hidden="true">Off</span>
           </button>
         </div>
         {unavailable && disabledReason && <p id={switchHint} className="share-panel-hint">{disabledReason}</p>}
