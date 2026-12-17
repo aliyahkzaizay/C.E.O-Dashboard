@@ -2,7 +2,7 @@ import { useInvalidateDashboardData } from "../hooks/useDashboardData";
 import { useEventClock } from "../hooks/useEventClock";
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { academicYearLabel, currentAcademicStartYear, loadClubAcademicStartYear } from "../lib/academicYear";
+import { currentAcademicStartYear, loadClubAcademicStartYear } from "../lib/academicYear";
 import type { Club } from "../hooks/useClubs";
 import { deleteEvent, eventAction, eventDateStatus, listEvents } from "../lib/events";
 import type { CeoEvent, EventListPeriod, EventPage } from "../lib/events";
@@ -126,26 +126,26 @@ export default function Events({ club, initialEvent, headerActions, returnState,
   const [atBottom, setAtBottom] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
-  const pendingPeriodAnimation = useRef<EventListPeriod | null>(null);
+  const pendingResultsAnimation = useRef(false);
   const pendingReturn = useRef(returnState);
 
   const countKey = JSON.stringify([club.organization_id, showArchived, term, semester]);
-  const counts = countSnapshot?.key === countKey ? countSnapshot.counts : undefined;
   const key = JSON.stringify([period, offset, attempt, countKey]);
   const current = result?.key === key ? result : null;
   const data = current?.data;
   const loading = !current;
+  const counts = countSnapshot?.key === countKey || (loading && !yearError) ? countSnapshot?.counts : undefined;
 
   useLayoutEffect(() => {
-    if (!current || pendingPeriodAnimation.current !== period) return;
-    pendingPeriodAnimation.current = null;
+    if (!current || !pendingResultsAnimation.current) return;
+    pendingResultsAnimation.current = false;
     if (!current.data || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const animation = resultsRef.current?.animate(
       [{ opacity: 0.35, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }],
       { duration: 170, easing: "ease-out" },
     );
     return () => animation?.cancel();
-  }, [current, period]);
+  }, [current]);
 
   useEffect(() => {
     const link = bottomLink.current;
@@ -298,12 +298,13 @@ export default function Events({ club, initialEvent, headerActions, returnState,
       onClose={() => setViewing(null)} />}
     <section className="events-card" aria-label="Event list">
       <div className="events-list-controls">
-        <div className="events-periods" role="group" aria-label="Event time period">
+        <div className="events-periods" role="group" aria-label="Event time period"
+          aria-busy={loading && !yearError && countSnapshot?.key !== countKey}>
           {(["upcoming", "past"] as const).map(option => (
             <button key={option} type="button" aria-pressed={period === option}
               onClick={() => {
                 if (period === option) return;
-                pendingPeriodAnimation.current = option;
+                pendingResultsAnimation.current = true;
                 setPeriod(option);
                 setOffset(0);
               }}>
@@ -312,7 +313,11 @@ export default function Events({ club, initialEvent, headerActions, returnState,
             </button>
           ))}
         </div>
-        <label className="events-archive-filter"><input type="checkbox" checked={showArchived} onChange={e => { setShowArchived(e.target.checked); setOffset(0); }} /> Show archived</label>
+        <label className="events-archive-filter"><input type="checkbox" checked={showArchived} onChange={e => {
+          pendingResultsAnimation.current = true;
+          setShowArchived(e.target.checked);
+          setOffset(0);
+        }} /> Show archived</label>
       </div>
 
       <div className="events-filters">
@@ -323,18 +328,30 @@ export default function Events({ club, initialEvent, headerActions, returnState,
             <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" />
           </svg>
           <input type="search" placeholder="Search events" value={search} maxLength={100}
-            onChange={event => { setSearch(event.target.value); setOffset(0); }} />
+            onChange={event => {
+              if (event.target.value.trim() !== term) pendingResultsAnimation.current = true;
+              setSearch(event.target.value);
+              setOffset(0);
+            }} />
         </label>
         <label className="events-semester">
           <span className="events-sr-only">Semester</span>
           <select value={season} disabled={academicYear === undefined}
-            onChange={event => { setSeason(event.target.value); setOffset(0); }}>
-            <option value="all">All terms{academicYear !== undefined && ` · ${academicYearLabel(academicYear)}`}</option>
+            onChange={event => {
+              pendingResultsAnimation.current = true;
+              setSeason(event.target.value);
+              setOffset(0);
+            }}>
+            <option value="all">All terms</option>
             {academicYear !== undefined && <>
               <option value="fall">Fall {academicYear}</option>
               <option value="spring">Spring {academicYear + 1}</option>
             </>}
           </select>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none"
+            stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
         </label>
       </div>
 
@@ -417,14 +434,14 @@ export default function Events({ club, initialEvent, headerActions, returnState,
           </>}
       </div>
     </section>
-    {academicYear !== undefined && semester && (
-      <section className="events-card events-calendar-card" aria-labelledby="events-calendar-heading">
-        <h2 id="events-calendar-heading">Calendar</h2>
+    <section className="events-card events-calendar-card" aria-labelledby="events-calendar-heading">
+      <h2 id="events-calendar-heading">Calendar</h2>
+      {academicYear !== undefined && semester ? (
         <EventCalendar key={semester} organizationId={club.organization_id} academicYear={academicYear}
           semester={semester} includeArchived={showArchived} revision={attempt}
           onEvent={event => setViewing({ event })} />
-      </section>
-    )}
+      ) : <p className="event-empty" role="status">{yearError ? "Calendar unavailable until the club’s academic year loads." : "Loading calendar…"}</p>}
+    </section>
     <EventAttendanceChart clubId={club.organization_id} revision={attempt}
       onAttendance={event => setViewing({ event, attendanceOnly: true })} />
     <div className="events-scroll-footer">

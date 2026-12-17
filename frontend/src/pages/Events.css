@@ -338,19 +338,41 @@
   background: var(--ceo-surface);
   color: var(--ceo-text);
   font: inherit;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
-.events-search {
+.events-filters input:hover,
+.events-semester select:enabled:hover { border-color: var(--ceo-muted); }
+.events-filters input:focus,
+.events-semester select:focus {
+  border-color: var(--ceo-accent);
+  box-shadow: 0 0 0 3px var(--ceo-accent-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .events-filters input,
+  .events-semester select { transition: none; }
+}
+
+.events-search,
+.events-semester {
   position: relative;
 }
 
-.events-search svg {
+.events-search svg,
+.events-semester svg {
   position: absolute;
-  inset-inline-start: 12px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--ceo-muted);
   pointer-events: none;
+}
+
+.events-search svg { inset-inline-start: 12px; }
+.events-semester svg { inset-inline-end: 12px; }
+.events-semester select {
+  appearance: none;
+  padding-inline-end: 36px;
 }
 
 .events-search input {
