@@ -1,9 +1,12 @@
 import { useInvalidateDashboardData } from "../hooks/useDashboardData";
 import { useEventClock } from "../hooks/useEventClock";
 import { useEffect, useId, useRef, useState } from "react";
+import { academicYearLabel, currentAcademicStartYear, loadClubAcademicStartYear } from "../lib/academicYear";
 import type { Club } from "../hooks/useClubs";
 import { deleteEvent, eventAction, eventDateStatus, listEvents } from "../lib/events";
-import type { CeoEvent, EventPage } from "../lib/events";
+import type { CeoEvent, EventListPeriod, EventPage } from "../lib/events";
+import { EVENT_TIME_ZONE, formatEventTime } from "../lib/eventTime";
+import EventCalendar from "../components/EventCalendar";
 import EventAttendanceChart from "../components/EventAttendanceChart";
 import EventDetails, { type EventDetailsEvent } from "../components/EventDetails";
 import EventForm from "../components/EventForm";
@@ -16,13 +19,12 @@ type RowActionsProps = {
   disabled: boolean;
   onEdit: () => void;
   onCheckIn: () => void;
-  onAttendance: () => void;
   onArchive: () => void;
   onDelete: () => void;
 };
 
 /** Keep secondary actions in a keyboard-accessible, light-dismiss popover. */
-function EventRowActions({ event, disabled, onEdit, onCheckIn, onAttendance, onArchive, onDelete }: RowActionsProps) {
+function EventRowActions({ event, disabled, onEdit, onCheckIn, onArchive, onDelete }: RowActionsProps) {
   const id = useId();
   const popover = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -53,7 +55,6 @@ function EventRowActions({ event, disabled, onEdit, onCheckIn, onAttendance, onA
           <button type="button" onClick={() => { close(); onCheckIn(); }}>Manage check-in</button>
         )}
       </>}
-      <button type="button" onClick={() => { close(); onAttendance(); }}>View attendance</button>
       {!event.archived_at && <>
         <hr />
         <button className="event-danger" type="button" onClick={archiveEvent}>Archive event</button>
@@ -70,10 +71,20 @@ export default function Events({ club, initialEvent, onCheckIn }: {
   onCheckIn: (eventId: string) => void;
 }) {
   const invalidateDashboard = useInvalidateDashboardData(club.organization_id);
+  const [academicYear, setAcademicYear] = useState<number>();
+  const [yearError, setYearError] = useState(false);
+  const [yearAttempt, setYearAttempt] = useState(0);
+  const [season, setSeason] = useState("all");
+  const semester = academicYear === undefined
+    ? undefined
+    : `${season}-${season === "spring" ? academicYear + 1 : academicYear}`;
+  const [search, setSearch] = useState("");
+  const term = search.trim();
+  const [period, setPeriod] = useState<EventListPeriod>("upcoming");
   const [offset, setOffset] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [showArchived, setShowArchived] = useState(false);
-  const [result, setResult] = useState<{ key: string; data?: EventPage; error?: string } | null>(null);
+  const [result, setResult] = useState<{ key: string; data?: EventPage; counts?: Record<EventListPeriod, number>; error?: string } | null>(null);
   const [viewing, setViewing] = useState<{ event: EventDetailsEvent; attendanceOnly?: boolean } | null>(null);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<CeoEvent | null>(() => initialEvent?.organization_id === club.organization_id && !initialEvent.archived_at ? initialEvent : null);
@@ -83,7 +94,7 @@ export default function Events({ club, initialEvent, onCheckIn }: {
   const actionInFlight = useRef(false);
   const addButton = useRef<HTMLButtonElement>(null);
 
-  const key = JSON.stringify([offset, attempt, showArchived]);
+  const key = JSON.stringify([period, offset, attempt, showArchived, term, semester]);
   const current = result?.key === key ? result : null;
   const data = current?.data;
   const loading = !current;
@@ -96,16 +107,34 @@ export default function Events({ club, initialEvent, onCheckIn }: {
 
   useEffect(() => {
     const controller = new AbortController();
+    void loadClubAcademicStartYear(club.organization_id, controller.signal).then(year => {
+      if (!controller.signal.aborted) setAcademicYear(year ?? currentAcademicStartYear());
+    }).catch(() => {
+      if (!controller.signal.aborted) setYearError(true);
+    });
+    return () => controller.abort();
+  }, [club.organization_id, yearAttempt]);
+
+  useEffect(() => {
+    if (!semester) return;
+    const controller = new AbortController();
     let active = true;
-    void listEvents(club.organization_id, offset, controller.signal, showArchived, PAGE_SIZE).then(page => {
+    const otherPeriod = period === "upcoming" ? "past" : "upcoming";
+    const filters = { search: term, semester };
+    const timer = window.setTimeout(() => {
+    void Promise.all([
+      listEvents(club.organization_id, offset, controller.signal, showArchived, PAGE_SIZE, period, filters),
+      listEvents(club.organization_id, 0, controller.signal, showArchived, 1, otherPeriod, filters).catch(() => null),
+    ]).then(([page, otherPage]) => {
       if (!active) return;
       if (offset > 0 && offset >= page.total) { setOffset(Math.max(0, Math.ceil(page.total / PAGE_SIZE) - 1) * PAGE_SIZE); return; }
-      setResult({ key, data: page });
+      setResult({ key, data: page, counts: otherPage ? { [period]: page.total, [otherPeriod]: otherPage.total } as Record<EventListPeriod, number> : undefined });
     }).catch(error => {
       if (active) setResult({ key, error: error instanceof Error ? error.message : "Unable to load events." });
     });
-    return () => { active = false; controller.abort(); };
-  }, [club.organization_id, offset, key, showArchived]);
+    }, term ? 250 : 0);
+    return () => { active = false; window.clearTimeout(timer); controller.abort(); };
+  }, [club.organization_id, offset, key, showArchived, period, term, semester]);
 
   function closeForm() { setAdding(false); setEditing(null); addButton.current?.focus(); }
 
@@ -143,37 +172,102 @@ export default function Events({ club, initialEvent, onCheckIn }: {
         </div>
       </div>
 
+      <div className="events-shared-filters">
+        <label className="events-semester">
+          <span className="events-sr-only">Semester</span>
+          <select value={season} disabled={academicYear === undefined}
+            onChange={event => { setSeason(event.target.value); setOffset(0); }}>
+            <option value="all">All terms{academicYear !== undefined && ` · ${academicYearLabel(academicYear)}`}</option>
+            {academicYear !== undefined && <>
+              <option value="fall">Fall {academicYear}</option>
+              <option value="spring">Spring {academicYear + 1}</option>
+            </>}
+          </select>
+        </label>
+      </div>
+
+      <div className="events-periods" role="group" aria-label="Event time period">
+        {(["upcoming", "past"] as const).map(option => (
+          <button key={option} type="button" aria-pressed={period === option}
+            onClick={() => { if (period !== option) { setPeriod(option); setOffset(0); } }}>
+            {option === "upcoming" ? "Upcoming" : "Past"}
+            {current?.counts && <span className="events-period-count">{current.counts[option]}</span>}
+          </button>
+        ))}
+      </div>
+
+      <div className="events-filters">
+        <label className="events-search">
+          <span className="events-sr-only">Search events</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none"
+            stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" />
+          </svg>
+          <input type="search" placeholder="Search events" value={search} maxLength={100}
+            onChange={event => { setSearch(event.target.value); setOffset(0); }} />
+        </label>
+      </div>
+
       {(adding || editing) && <EventForm key={editing?.event_id ?? "new"} event={editing ?? undefined} organizationId={club.organization_id} onCancel={closeForm} onSaved={() => { invalidateDashboard("events", "upcoming", "attendance", "engagement"); const wasEditing = !!editing; closeForm(); setAttempt(n => n + 1); setNotice(wasEditing ? "Event updated." : "Event added."); }} />}
       {notice && <p className="event-notice event-success" role="status">{notice}</p>}
       {actionError && <p className="event-notice event-error" role="alert">{actionError}</p>}
-      <div aria-busy={loading}>
-        {loading ? <p className="event-empty" role="status">Loading events…</p>
+      <div aria-busy={loading && !yearError}>
+        {yearError ? <div className="event-empty">
+          <p role="alert">Couldn’t load the club’s academic year.</p>
+          <button type="button" onClick={() => { setYearError(false); setYearAttempt(value => value + 1); }}>Retry</button>
+        </div> : loading ? <p className="event-empty" role="status">Loading events…</p>
           : current?.error ? <div className="event-empty"><p role="alert">{current.error}</p><button type="button" onClick={() => setAttempt(n => n + 1)}>Retry</button></div>
-          : data && data.total === 0 ? <div className="event-empty"><div className="event-empty-icon" aria-hidden="true">▦</div><h3>No events yet</h3><p>Create your first event to get started.</p></div>
+          : data && data.total === 0 ? <div className="event-empty"><div className="event-empty-icon" aria-hidden="true">▦</div><h3>{period === "upcoming" ? "No upcoming events" : "No past events"}</h3>{(term || season !== "all") && <p>Try a different search or semester.</p>}</div>
           : data && <>
-            <div className="event-table-scroll" tabIndex={0} role="region" aria-label="Events table">
-              <table>
-                <thead><tr><th scope="col">Event</th><th scope="col">Date &amp; time</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col" className="event-actions-cell"><span className="events-sr-only">Actions</span></th></tr></thead>
-                <tbody>{data.items.map(e => {
-                  const status = eventDateStatus(e, now);
-                  return <tr key={e.event_id}>
-                    <td className="event-name"><button type="button" className="event-title-link" onClick={()=>setViewing({ event: e })}>{e.event_name}</button></td>
-                    <td className="event-date"><time dateTime={e.starts_at}>{new Date(e.starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}<small>{new Date(e.starts_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" })}</small></time></td>
-                    <td>{e.event_type ?? "—"}</td>
-                    <td><div className="event-status-badges">
-                      <span className={`event-badge ${status.toLowerCase()}`}>{status}</span>
-                      {e.check_in_open && <span className="event-badge open">Check-in open</span>}
-                    </div></td>
-                    <td className="event-actions-cell"><EventRowActions event={e} disabled={!!busyId || adding || !!editing}
-                      onEdit={() => { setAdding(false); setEditing(e); setNotice(""); }}
-                      onCheckIn={() => onCheckIn(e.event_id)}
-                      onAttendance={() => setViewing({ event: e, attendanceOnly: true })}
-                      onArchive={() => { void removeEvent(e, false); }}
-                      onDelete={() => { void removeEvent(e, true); }} /></td>
-                  </tr>;
-                })}</tbody>
-              </table>
-            </div>
+            <ul className="event-list">
+              {data.items.map(event => {
+                const status = eventDateStatus(event, now);
+                const starts = new Date(event.starts_at);
+                return <li className="event-list-row" key={event.event_id}>
+                  <time className="event-date-tile" dateTime={event.starts_at}
+                    aria-label={starts.toLocaleDateString(undefined, { dateStyle: "long", timeZone: EVENT_TIME_ZONE })}>
+                    <span aria-hidden="true">{starts.toLocaleDateString(undefined, { month: "short", timeZone: EVENT_TIME_ZONE })}</span>
+                    <strong aria-hidden="true">{starts.toLocaleDateString(undefined, { day: "numeric", timeZone: EVENT_TIME_ZONE })}</strong>
+                  </time>
+                  <div className="event-row-details">
+                    <div className="event-row-title">
+                      <button type="button" className="event-title-link" onClick={() => setViewing({ event })}>{event.event_name}</button>
+                      {event.event_type && <span className="event-row-type">{event.event_type}</span>}
+                    </div>
+                    <div className="event-row-metadata">
+                      <time dateTime={event.starts_at}>
+                        <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none"
+                          stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+                        </svg>
+                        {formatEventTime(event)}
+                      </time>
+                      <span>
+                        <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none"
+                          stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" />
+                        </svg>
+                        {event.location?.trim() || "Location not set"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="event-row-actions">
+                    {(event.check_in_open || status === "Cancelled" || status === "Archived") && <div className="event-status-badges">
+                      <span className={`event-badge ${event.check_in_open ? "open" : status.toLowerCase()}`}>
+                        {event.check_in_open ? "Check-in open" : status}
+                      </span>
+                    </div>}
+                    <button type="button" className="event-attendance-link" aria-label={`View attendance for ${event.event_name}`}
+                      onClick={() => setViewing({ event, attendanceOnly: true })}>Attendance</button>
+                    <EventRowActions event={event} disabled={!!busyId || adding || !!editing}
+                      onEdit={() => { setAdding(false); setEditing(event); setNotice(""); }}
+                      onCheckIn={() => onCheckIn(event.event_id)}
+                      onArchive={() => { void removeEvent(event, false); }}
+                      onDelete={() => { void removeEvent(event, true); }} />
+                  </div>
+                </li>;
+              })}
+            </ul>
             <div className="event-pagination">
               <p>{offset + 1}–{offset + data.items.length} of {data.total} events</p>
               <div>
@@ -185,5 +279,13 @@ export default function Events({ club, initialEvent, onCheckIn }: {
           </>}
       </div>
     </section>
+    {academicYear !== undefined && semester && (
+      <section className="events-card events-calendar-card" aria-labelledby="events-calendar-heading">
+        <h2 id="events-calendar-heading">Calendar</h2>
+        <EventCalendar key={semester} organizationId={club.organization_id} academicYear={academicYear}
+          semester={semester} includeArchived={showArchived} revision={attempt}
+          onEvent={event => setViewing({ event })} />
+      </section>
+    )}
   </div>;
 }

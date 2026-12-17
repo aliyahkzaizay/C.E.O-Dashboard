@@ -17,6 +17,7 @@ class EventCreate(BaseModel):
     event_name: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2000)
     starts_at: AwareDatetime
+    ends_at: AwareDatetime
     event_type: str | None = Field(default=None, max_length=50)
 
     location: str | None = Field(default=None, max_length=200)
@@ -27,18 +28,25 @@ class EventCreate(BaseModel):
         """Store blank optional text as missing information."""
         return value.strip() or None if isinstance(value, str) else value
 
+    @model_validator(mode="after")
+    def validate_time_range(self):
+        if self.starts_at is not None and self.ends_at is not None and self.ends_at <= self.starts_at:
+            raise ValueError("End time must be after the start time.")
+        return self
+
 
 class EventUpdate(EventCreate):
     """Validate partial edits while preventing required fields from being cleared."""
     event_name: str | None = Field(default=None, min_length=1, max_length=200)
     starts_at: AwareDatetime | None = None
+    ends_at: AwareDatetime | None = None
 
-    @field_validator("event_name", "starts_at")
+    @field_validator("event_name", "starts_at", "ends_at")
     @classmethod
     def require_value(cls, value):
         """Reject explicit nulls; omitted required fields remain unchanged."""
         if value is None:
-            raise ValueError("Event name and start time cannot be cleared.")
+            raise ValueError("Event name, start time, and end time cannot be cleared.")
         return value
 
     @model_validator(mode="after")
@@ -56,6 +64,7 @@ class EventResponse(BaseModel):
     event_name: str
     description: str | None = None
     starts_at: datetime
+    ends_at: datetime | None = None
     location: str | None = None
     event_type: str | None = None
     status: EventStatus

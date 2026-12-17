@@ -1,8 +1,9 @@
 import { getSupabase } from "./supabase";
 
 export type EventStatus = "scheduled" | "cancelled";
-export type EventInput = { event_name: string; description: string | null; starts_at: string; location?: string | null; event_type: string | null };
-export type CeoEvent = EventInput & {
+export type EventInput = { event_name: string; description: string | null; starts_at: string; ends_at: string; location?: string | null; event_type: string | null };
+export type CeoEvent = Omit<EventInput, "ends_at"> & {
+  ends_at?: string | null;
   event_id: string;
   organization_id: string;
   status: EventStatus;
@@ -12,6 +13,7 @@ export type CeoEvent = EventInput & {
   archived_at: string | null;
 };
 export type EventSettings = Pick<CeoEvent, "event_id" | "status" | "check_in_open" | "attendance_finalized_at" | "archived_at">;
+export type EventListPeriod = "upcoming" | "past";
 export type EventPage = { items: CeoEvent[]; total: number; limit: number; offset: number };
 export function eventDateStatus(event: CeoEvent, now: number) {
   if (event.archived_at) return "Archived";
@@ -53,8 +55,12 @@ async function request<T>(organizationId: string, options: RequestInit, path = "
   return body as T;
 }
 
-export function listEvents(organizationId: string, offset: number, signal: AbortSignal, includeArchived = false, limit = 20, upcoming = false) {
-  const params = new URLSearchParams({ limit: String(limit), offset: String(offset), include_archived: String(includeArchived), upcoming: String(upcoming) });
+export function listEvents(organizationId: string, offset: number, signal: AbortSignal, includeArchived = false, limit = 20, upcoming: boolean | EventListPeriod = false, filters: { search?: string; semester?: string; month?: string } = {}) {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset), include_archived: String(includeArchived), upcoming: String(upcoming === true) });
+  if (typeof upcoming === "string") params.set("period", upcoming);
+  if (filters.search) params.set("search", filters.search);
+  if (filters.semester) params.set("semester", filters.semester);
+  if (filters.month) params.set("month", filters.month);
   return request<EventPage>(organizationId, { signal }, `?${params}`);
 }
 export function getEvent(organizationId: string, eventId: string, signal: AbortSignal) {

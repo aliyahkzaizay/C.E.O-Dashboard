@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { CeoEvent } from "../lib/events";
+import { formatEventTime } from "../lib/eventTime";
 import { downloadReport, listEventReports, type PurchaseReport } from "../lib/finance";
 import EventAttendance from "./EventAttendance";
 import "./EventDetails.css";
 
 /** Show event information and its existing private purchase-report documents. */
 export type EventDetailsEvent = Pick<CeoEvent, "event_id" | "event_name" | "starts_at">
-  & Partial<Pick<CeoEvent, "event_type" | "location" | "description">>;
+  & Partial<Pick<CeoEvent, "event_type" | "location" | "description" | "ends_at">>;
 
 export default function EventDetails({ event, organizationId, attendanceOnly = false, onClose }: { event: EventDetailsEvent; organizationId: string; attendanceOnly?: boolean; onClose: () => void }) {
  const dialog = useRef<HTMLDialogElement>(null);
@@ -55,7 +56,7 @@ export default function EventDetails({ event, organizationId, attendanceOnly = f
  }
  return <dialog ref={dialog} className={`event-details${attendanceOnly ? " event-details--attendance" : ""}${closing ? " is-closing" : ""}`} aria-labelledby={titleId} onCancel={event=>{event.preventDefault();close();}}>
   <header><h2 id={titleId}>{event.event_name}</h2><button type="button" autoFocus aria-label="Close event details" onClick={close}>×</button></header>
-  <p>{new Date(event.starts_at).toLocaleString()}{event.event_type ? ` · ${event.event_type}` : ""}</p>
+  <p>{formatEventTime(event, true)}{event.event_type ? ` · ${event.event_type}` : ""}</p>
   {!attendanceOnly && event.location && <p>{event.location}</p>}
   {!attendanceOnly && event.description && <p className="event-details-description">{event.description}</p>}
   <EventAttendance key={event.event_id} organizationId={organizationId} eventId={event.event_id} />

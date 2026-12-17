@@ -7,10 +7,12 @@ import secrets
 from datetime import datetime, timezone
 from typing import Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import HTTPException
 
+from app.analytics.periods import DEFAULT_TIMEZONE
 from app.schemas.events import EventCreate, EventListResponse, EventResponse, EventUpdate
 
 EventAction = Literal["open-checkin", "close-checkin", "cancel", "archive", "finalize-attendance"]
@@ -60,7 +62,8 @@ def _event(row: dict, org_id: UUID, event_id: UUID | None = None) -> EventRespon
         raise HTTPException(502, "Invalid events response. Refresh events before trying again.") from None
 
 
-async def list_events(client, org_id: UUID, include_archived: bool, limit: int, offset: int, upcoming: bool = False) -> EventListResponse:
+async def list_events(client, org_id: UUID, include_archived: bool, limit: int, offset: int, upcoming: bool = False, period: str | None = None,
+                      search: str = "", semester: str | None = None, month: str | None = None) -> EventListResponse:
     """Read a stable, paginated list scoped to one authorized club."""
     params = {"select": "*", "organization_id": f"eq.{org_id}",
               "order": "starts_at.desc,event_id.asc", "limit": str(limit), "offset": str(offset)}
@@ -70,6 +73,38 @@ async def list_events(client, org_id: UUID, include_archived: bool, limit: int, 
         # Filter in storage before pagination so the nearest events are not missed.
         params.update(status="eq.scheduled", starts_at=f"gte.{datetime.now(timezone.utc).isoformat()}",
                       order="starts_at.asc,event_id.asc")
+    elif period:
+        now = datetime.now(timezone.utc).isoformat()
+        params["starts_at"] = f"{'gte' if period == 'upcoming' else 'lt'}.{now}"
+        if period == "upcoming":
+            params["order"] = "starts_at.asc,event_id.asc"
+    if any(ord(char) < 32 for char in search):
+        raise HTTPException(422, "Search cannot include control characters.")
+    if term := search.strip():
+        # Quote a literal PostgreSQL match for PostgREST, including punctuation.
+        pattern = ("(?iq)" + term).replace("\\", "\\\\").replace('"', '\\"')
+        params["or"] = "(" + ",".join(
+            f'{field}.imatch."{pattern}"' for field in ("event_name", "location", "event_type")
+        ) + ")"
+    date_filters = []
+    zone = ZoneInfo(DEFAULT_TIMEZONE)
+    if semester:
+        season, year_text = semester.split("-")
+        year = int(year_text)
+        start = datetime(year, 1 if season == "spring" else 8, 1, tzinfo=zone)
+        end_year, end_month = {
+            "fall": (year + 1, 1), "spring": (year, 6), "all": (year + 1, 8),
+        }[season]
+        end = datetime(end_year, end_month, 1, tzinfo=zone)
+        date_filters.extend((f"starts_at.gte.{start.isoformat()}", f"starts_at.lt.{end.isoformat()}"))
+    if month:
+        year, number = map(int, month.split("-"))
+        start = datetime(year, number, 1, tzinfo=zone)
+        end = datetime(year + number // 12, number % 12 + 1, 1, tzinfo=zone)
+        date_filters.extend((f"starts_at.gte.{start.isoformat()}", f"starts_at.lt.{end.isoformat()}"))
+        params["order"] = "starts_at.asc,event_id.asc"
+    if date_filters:
+        params["and"] = f"({','.join(date_filters)})"
     response = await _request(client, "GET", params=params, headers={"Prefer": "count=exact"})
     rows = _records(response)
     try:
@@ -148,6 +183,13 @@ async def update_event(client, org_id: UUID, event_id: UUID, body: EventUpdate) 
     row = await _read(client, org_id, event_id)
     if row["archived_at"]:
         raise HTTPException(409, "Archived events cannot be edited.")
+    existing = _event(row, org_id, event_id)
+    start = body.starts_at if body.starts_at is not None else existing.starts_at
+    end = body.ends_at if body.ends_at is not None else existing.ends_at
+    if end is None:
+        raise HTTPException(422, "Enter an end time to save this event.")
+    if end <= start:
+        raise HTTPException(422, "End time must be after the start time.")
     return await _save(client, org_id, event_id, row, body.model_dump(mode="json", exclude_unset=True))
 
 
