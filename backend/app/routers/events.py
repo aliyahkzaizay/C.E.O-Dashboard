@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from app.dependencies import get_officer_org_id
 from app.routers.members import get_supabase_client
-from app.schemas.events import EventCreate, EventListResponse, EventResponse, EventSettingsResponse, EventUpdate
+from app.schemas.events import EventCreateRequest, EventListResponse, EventResponse, EventSettingsResponse, EventUpdate
 from app.services import events as event_service
 
 router = APIRouter(prefix="/api/events", tags=["Events"])
@@ -28,7 +28,7 @@ async def list_events(org_id: OfficerOrg, client: SupabaseClient,
 
 
 @router.post("", response_model=EventResponse, status_code=201)
-async def create_event(body: EventCreate, org_id: OfficerOrg, client: SupabaseClient):
+async def create_event(body: EventCreateRequest, org_id: OfficerOrg, client: SupabaseClient):
     """Create a persisted event with a server-generated check-in token."""
     return await event_service.create_event(client, org_id, body)
 

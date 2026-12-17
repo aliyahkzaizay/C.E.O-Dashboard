@@ -19,6 +19,14 @@
 .event-form h3 { font-size: 18px; font-weight: 650; }
 .event-form-heading p { font-size: 12px; color: var(--ceo-muted); margin-top: 5px; }
 .event-form fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; min-width: 0; }
+.event-time-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; }
+.event-time-label { display: block; font-size: 13px; font-weight: 600; }
+.event-time-range { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; margin-top: 8px; }
+.event-form .event-time-range input { margin-top: 0; }
+.event-timezone-note { margin-top: 6px; }
+@media (max-width: 480px) {
+  .event-time-fields { grid-template-columns: minmax(0, 1fr); }
+}
 .event-form label { display: block; min-width: 0; font-size: 13px; font-weight: 600; }
 .event-form label span { color: var(--ceo-muted); font-size: 11px; font-weight: 400; margin-left: 5px; }
 .event-field-wide { grid-column: 1 / -1; }
@@ -396,4 +404,165 @@
     border-inline-start: 0;
     border-top: 1px solid var(--ceo-border);
   }
+}
+
+.event-repeat-field {
+  grid-column: 1;
+}
+
+.event-form label .event-repeat-select {
+  position: relative;
+  display: block;
+  margin: 8px 0 0;
+  font: inherit;
+  color: var(--ceo-text);
+}
+
+.event-repeat-select select {
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 42px 10px 12px;
+  border: 1px solid var(--ceo-border);
+  border-radius: 8px;
+  background: var(--ceo-surface);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+.event-repeat-select svg {
+  position: absolute;
+  inset-inline-end: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.event-repeat-select select:focus-visible {
+  outline: 3px solid var(--ceo-focus);
+  outline-offset: 3px;
+}
+
+.event-repeat-preview {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+  color: var(--ceo-muted);
+  overflow-wrap: anywhere;
+}
+
+.event-repeat-preview p {
+  margin-top: 4px;
+}
+
+.event-repeat-preview summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.events-page button.event-repeat-edit {
+  margin-top: 4px;
+  padding: 4px 0;
+  min-height: 32px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ceo-accent-text);
+}
+
+.event-repeat-days > p,
+.event-repeat-ending > p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.event-repeat-ending > div {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.event-form .event-repeat-ending > div > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.event-form .event-repeat-ending input[type="radio"] {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--ceo-accent);
+}
+
+.event-repeat-days > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.events-page .event-repeat-days button {
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 8px;
+}
+
+.events-page .event-repeat-days button[aria-pressed="true"] {
+  border-color: var(--ceo-accent);
+  background: var(--ceo-accent-soft);
+  color: var(--ceo-accent-text);
+  font-weight: 650;
+}
+
+:is(.event-create-dialog, .event-repeat-dialog) {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 16px;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+  color: var(--ceo-text);
+}
+
+:is(.event-create-dialog, .event-repeat-dialog)[open] {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+}
+
+:is(.event-create-dialog, .event-repeat-dialog) > .event-form {
+  box-sizing: border-box;
+  width: min(100%, 680px);
+  max-height: 100%;
+  margin: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 16px;
+  background: var(--ceo-surface);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 25%);
+  animation: none;
+}
+
+.event-create-dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.event-repeat-dialog::backdrop {
+  background: rgb(15 23 42 / 40%);
+}
+
+.event-repeat-dialog > .event-form {
+  width: min(100%, 480px);
+}
+
+.event-repeat-dialog h3 {
+  margin: 0 0 16px;
 }

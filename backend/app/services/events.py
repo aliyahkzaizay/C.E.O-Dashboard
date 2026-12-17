@@ -13,7 +13,7 @@ import httpx
 from fastapi import HTTPException
 
 from app.analytics.periods import DEFAULT_TIMEZONE
-from app.schemas.events import EventCreate, EventListResponse, EventResponse, EventUpdate
+from app.schemas.events import EventCreateRequest, EventListResponse, EventResponse, EventUpdate
 
 EventAction = Literal["open-checkin", "close-checkin", "cancel", "archive", "finalize-attendance"]
 
@@ -62,6 +62,32 @@ def _event(row: dict, org_id: UUID, event_id: UUID | None = None) -> EventRespon
         raise HTTPException(502, "Invalid events response. Refresh events before trying again.") from None
 
 
+async def _series_rpc(client, name: str, payload: dict, *, refreshing: bool = False) -> httpx.Response:
+    try:
+        response = await client.post(f"/rest/v1/rpc/{name}", json=payload)
+        if response.status_code == 401:
+            raise HTTPException(401, "Please sign in again.")
+        if response.status_code == 403:
+            raise HTTPException(403, "You do not have permission to manage recurring events.")
+        if response.status_code == 409:
+            raise HTTPException(409, "This repeat schedule conflicts with an existing series.")
+        if response.status_code in (400, 404):
+            code = response.json().get("code")
+            if response.status_code == 404 and code == "PGRST202":
+                if refreshing:
+                    # Existing Events pages still work before the migration is applied.
+                    return response
+                raise HTTPException(503, "Recurring event storage is not available yet.")
+            if response.status_code == 400 and code == "22023":
+                raise HTTPException(422, "Check the repeat settings and choose up to 60 occurrences for a series with an end date.")
+        response.raise_for_status()
+        return response
+    except (httpx.HTTPError, ValueError, AttributeError):
+        message = ("Unable to refresh recurring events. Please try again." if refreshing else
+                   "Couldn't confirm the series was saved. Retry with the same settings to avoid duplicates.")
+        raise HTTPException(502, message) from None
+
+
 async def list_events(client, org_id: UUID, include_archived: bool, limit: int, offset: int, upcoming: bool = False, period: str | None = None,
                       search: str = "", semester: str | None = None, month: str | None = None) -> EventListResponse:
     """Read a stable, paginated list scoped to one authorized club."""
@@ -105,6 +131,8 @@ async def list_events(client, org_id: UUID, include_archived: bool, limit: int, 
         params["order"] = "starts_at.asc,event_id.asc"
     if date_filters:
         params["and"] = f"({','.join(date_filters)})"
+    if upcoming or period == "upcoming" or month:
+        await _series_rpc(client, "refresh_recurring_events", {"p_org_id": str(org_id)}, refreshing=True)
     response = await _request(client, "GET", params=params, headers={"Prefer": "count=exact"})
     rows = _records(response)
     try:
@@ -116,11 +144,19 @@ async def list_events(client, org_id: UUID, include_archived: bool, limit: int, 
     return EventListResponse(items=[_event(row, org_id) for row in rows], total=total, limit=limit, offset=offset)
 
 
-async def create_event(client, org_id: UUID, body: EventCreate) -> EventResponse:
-    """Insert allowed creation fields; database defaults assign identity and timestamps."""
-    data = body.model_dump(mode="json", exclude_unset=True)
-    data.update(organization_id=str(org_id), check_in_token=secrets.token_urlsafe(32))
-    response = await _request(client, "POST", json=data, headers={"Prefer": "return=representation"})
+async def create_event(client, org_id: UUID, body: EventCreateRequest) -> EventResponse:
+    """Create one event or save a series and its occurrences atomically."""
+    data = body.model_dump(mode="json", exclude_unset=True, exclude={"repeat", "series_id"})
+    if body.repeat:
+        response = await _series_rpc(client, "create_recurring_event", {
+            "p_org_id": str(org_id),
+            "p_series_id": str(body.series_id),
+            "p_event": data,
+            "p_repeat": body.repeat.model_dump(mode="json", exclude_none=True),
+        })
+    else:
+        data.update(organization_id=str(org_id), check_in_token=secrets.token_urlsafe(32))
+        response = await _request(client, "POST", json=data, headers={"Prefer": "return=representation"})
     rows = _records(response)
     if len(rows) != 1:
         raise HTTPException(502, "Couldn't confirm the event was saved. Refresh events before trying again.")

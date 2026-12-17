@@ -37,6 +37,11 @@ def upstream(monkeypatch):
             assert request.url.params["user_id"] == f"eq.{USER}"
             assert request.url.params["organization_id"] == f"eq.{ORG}"
             return httpx.Response(200, json=[{"access_role": state["role"]}] if state["role"] else [])
+        if request.url.path == "/rest/v1/rpc/refresh_recurring_events":
+            assert json.loads(request.content) == {"p_org_id": ORG}
+            return httpx.Response(204)
+        if request.url.path == "/rest/v1/rpc/create_recurring_event":
+            return httpx.Response(200, json=[state["row"]])
         assert request.url.path == "/rest/v1/events"
         if state["status"] == "timeout":
             raise httpx.ReadTimeout("private details", request=request)
@@ -79,6 +84,21 @@ def test_create_and_read_saved_event(upstream, role):
     assert created.headers["cache-control"] == "no-store"
     # A separate request reads the saved representation from Supabase, not module memory.
     assert call(path=URL).json() == created.json()
+
+
+def test_create_series_uses_atomic_officer_rpc(upstream):
+    rule = {"frequency": "custom", "time_zone": "America/New_York",
+            "interval_weeks": 2, "weekdays": [6], "occurrence_count": 4}
+    created = call("POST", json={**BODY, "repeat": rule, "series_id": OTHER})
+    assert created.status_code == 201
+    request = upstream["requests"][-1]
+    assert request.url.path == "/rest/v1/rpc/create_recurring_event"
+    payload = json.loads(request.content)
+    assert payload["p_org_id"] == ORG
+    assert payload["p_series_id"] == OTHER
+    assert payload["p_event"]["event_name"] == "Meeting"
+    assert payload["p_repeat"] == rule
+    assert call("PATCH", URL, json={"repeat": rule}).status_code == 422
 
 
 

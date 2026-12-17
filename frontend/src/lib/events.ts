@@ -2,6 +2,14 @@ import { getSupabase } from "./supabase";
 
 export type EventStatus = "scheduled" | "cancelled";
 export type EventInput = { event_name: string; description: string | null; starts_at: string; ends_at: string; location?: string | null; event_type: string | null };
+export type EventRepeat = {
+  frequency: "weekly" | "monthly" | "annually" | "custom";
+  time_zone: string;
+  interval_weeks?: number;
+  weekdays?: number[];
+  end_date?: string;
+  occurrence_count?: number;
+};
 export type CeoEvent = Omit<EventInput, "ends_at"> & {
   ends_at?: string | null;
   event_id: string;
@@ -66,7 +74,7 @@ export function listEvents(organizationId: string, offset: number, signal: Abort
 export function getEvent(organizationId: string, eventId: string, signal: AbortSignal) {
   return request<CeoEvent>(organizationId, { signal }, `/${encodeURIComponent(eventId)}`);
 }
-export function createEvent(organizationId: string, event: EventInput) {
+export function createEvent(organizationId: string, event: EventInput & { repeat?: EventRepeat; series_id?: string }) {
   return request<CeoEvent>(organizationId, { method: "POST", body: JSON.stringify(event) });
 }
 /** Send only changed fields. event_name and starts_at cannot be null. */

@@ -168,7 +168,7 @@ export default function Events({ club, initialEvent, onCheckIn }: {
         <div><h2 id="events-heading">Club events</h2><p>{club.organization_name}</p></div>
         <div className="events-toolbar">
           <label className="events-archive-filter"><input type="checkbox" checked={showArchived} onChange={e => { setShowArchived(e.target.checked); setOffset(0); }} /> Show archived</label>
-          <button ref={addButton} className="event-primary" type="button" disabled={adding || !!editing || !!busyId} aria-expanded={adding} onClick={() => { setEditing(null); setAdding(true); setNotice(""); }}><span aria-hidden="true">+</span> Create event</button>
+          <button ref={addButton} className="event-primary" type="button" disabled={!!editing || !!busyId} aria-haspopup="dialog" onClick={() => { setEditing(null); setAdding(true); setNotice(""); }}><span aria-hidden="true">+</span> Create event</button>
         </div>
       </div>
 
